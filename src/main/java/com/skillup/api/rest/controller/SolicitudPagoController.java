@@ -6,7 +6,6 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,13 +20,12 @@ import com.skillup.api.rest.service.SolicitudPagoService;
 
 @RestController
 @RequestMapping("/api/solicitudes-pago")
-@CrossOrigin(origins = {"http://192.168.56.1:4200", "http://localhost:4200"})
 public class SolicitudPagoController {
 
     @Autowired
     private SolicitudPagoService solicitudPagoService;
 
-    @PostMapping(value = "/subir", consumes = {"multipart/form-data"})
+    @PostMapping(value = "/subir", consumes = { "multipart/form-data" })
     public ResponseEntity<?> registrarSolicitudConComprobante(
             @RequestParam("idEstudiante") int idEstudiante,
             @RequestParam("numOperacion") String numOperacion,
@@ -37,13 +35,12 @@ public class SolicitudPagoController {
             @RequestParam(value = "comprobante", required = false) MultipartFile comprobante) {
         try {
             SolicitudPago guardada = solicitudPagoService.registrarSolicitudConComprobante(
-                idEstudiante,
-                numOperacion,
-                monto,
-                metodoPago,
-                observacion,
-                comprobante
-            );
+                    idEstudiante,
+                    numOperacion,
+                    monto,
+                    metodoPago,
+                    observacion,
+                    comprobante);
             return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
