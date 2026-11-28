@@ -9,12 +9,15 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.skillup.api.rest.dtos.LoginRequest;
@@ -37,10 +40,21 @@ public class AuthServiceTest {
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    @Spy
+    private RsaCryptoService rsaCryptoService = new RsaCryptoService();
+
     @InjectMocks
     private AuthService authService;
 
     private RegistroRequest requestValido;
+
+    private String cifrar(String clavePlana) {
+        return rsaCryptoService.encryptPasswordForTest(
+                clavePlana,
+                System.currentTimeMillis(),
+                UUID.randomUUID().toString().substring(0, 8)
+        );
+    }
 
     @BeforeEach
     void setUp() {
@@ -53,7 +67,7 @@ public class AuthServiceTest {
 
         Usuario usuario = new Usuario();
         usuario.setUsername("76543210@skillup.pe");
-        usuario.setContrasenia("123456");
+        usuario.setContrasenia(cifrar("123456"));
         usuario.setRol("estudiante");
 
         Estudiante estudiante = new Estudiante();
@@ -136,7 +150,7 @@ public class AuthServiceTest {
     @Test
     @DisplayName("CP-07 [HU-22 Negativo]: Recuperación falla si las contraseñas no coinciden")
     void testRecuperarContraseniaNoCoinciden() {
-        RecuperarPasswordDTO dto = new RecuperarPasswordDTO("cmendoza", "123456", "654321");
+        RecuperarPasswordDTO dto = new RecuperarPasswordDTO("cmendoza", cifrar("123456"), cifrar("654321"));
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> {
             authService.restablecerContrasenia(dto);
@@ -148,13 +162,35 @@ public class AuthServiceTest {
     @Test
     @DisplayName("CP-08 [HU-22 Negativo]: Recuperación falla si la contraseña tiene menos de 8 caracteres")
     void testRecuperarContraseniaExcedeLongitud() {
-        RecuperarPasswordDTO dto = new RecuperarPasswordDTO("cmendoza", "12345", "12345");
+        RecuperarPasswordDTO dto = new RecuperarPasswordDTO("cmendoza", cifrar("12345"), cifrar("12345"));
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> {
             authService.restablecerContrasenia(dto);
         });
 
         assertTrue(ex.getMessage().contains("mínimo 8"));
+    }
+
+    @Test
+    @DisplayName("CP-08b [HU-22]: Recuperación descifra contraseña RSA-OAEP y ejecuta SP_ActualizarPassword")
+    void testRecuperarContraseniaExitosa() {
+        RecuperarPasswordDTO dto = new RecuperarPasswordDTO("cmendoza", cifrar("NuevaClave1$"), cifrar("NuevaClave1$"));
+
+        authService.restablecerContrasenia(dto);
+
+        verify(entityManager).createStoredProcedureQuery("dbo.SP_ActualizarPassword");
+        verify(storedProcedureQuery).setParameter("nueva_contrasenia", "NuevaClave1$");
+        verify(storedProcedureQuery).execute();
+    }
+
+    @Test
+    @DisplayName("CP-16 [Seguridad RSA-OAEP]: Login rechaza contraseña enviada en texto plano sin cifrar")
+    void testLoginRechazaTextoPlano() {
+        LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", "Abc123$..");
+
+        assertThrows(RuntimeException.class, () -> {
+            authService.validarLogin(loginReq);
+        });
     }
 
     @Test
@@ -210,7 +246,7 @@ public class AuthServiceTest {
         when(storedProcedureQuery.getOutputParameterValue("usuario_retorno")).thenReturn("76543210@skillup.pe");
         when(storedProcedureQuery.getOutputParameterValue("id_rol_especifico")).thenReturn(5);
 
-        LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", "123456");
+        LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", cifrar("123456"));
         LoginResponse response = authService.validarLogin(loginReq);
 
         assertNotNull(response);
@@ -228,7 +264,7 @@ public class AuthServiceTest {
         when(storedProcedureQuery.getOutputParameterValue("es_valido")).thenReturn(false);
         when(storedProcedureQuery.getOutputParameterValue("mensaje")).thenReturn("Credenciales incorrectas.");
 
-        LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", "clave_errada");
+        LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", cifrar("clave_errada"));
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> {
             authService.validarLogin(loginReq);
@@ -244,7 +280,7 @@ public class AuthServiceTest {
         when(storedProcedureQuery.getOutputParameterValue("mensaje"))
             .thenReturn("Cuenta inactiva por seguridad durante 30 minutos debido a 3 intentos fallidos.");
 
-        LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", "clave_errada");
+        LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", cifrar("clave_errada"));
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> {
             authService.validarLogin(loginReq);

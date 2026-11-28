@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,6 +29,7 @@ import com.skillup.api.rest.dtos.LoginRequest;
 import com.skillup.api.rest.dtos.LoginResponse;
 import com.skillup.api.rest.dtos.RegistroRequest;
 import com.skillup.api.rest.service.AuthService;
+import com.skillup.api.rest.service.RsaCryptoService;
 
 @ExtendWith(MockitoExtension.class)
 public class AuthControllerTest {
@@ -36,6 +38,9 @@ public class AuthControllerTest {
 
     @Mock
     private AuthService authService;
+
+    @Mock
+    private RsaCryptoService rsaCryptoService;
 
     @InjectMocks
     private AuthController authController;
@@ -152,5 +157,17 @@ public class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("carlos_g"))
                 .andExpect(jsonPath("$.mensaje").value("Usuario verificado exitosamente"));
+    }
+
+    @Test
+    @DisplayName("REST-AUTH-07: GET /api/auth/public-key retorna la llave pública RSA-OAEP y serverTime")
+    void testObtenerLlavePublica() throws Exception {
+        when(rsaCryptoService.getPublicKeyBase64()).thenReturn("MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A");
+
+        mockMvc.perform(get("/api/auth/public-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.publicKey").value("MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"))
+                .andExpect(jsonPath("$.algorithm").value("RSA-OAEP-256"))
+                .andExpect(jsonPath("$.serverTime").isNumber());
     }
 }

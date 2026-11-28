@@ -2,8 +2,10 @@ package com.skillup.api.rest.controller;
 
 // 1. Importaciones de Spring
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,6 +17,7 @@ import com.skillup.api.rest.dtos.LoginResponse;
 import com.skillup.api.rest.dtos.RegistroRequest;
 // 3. Importaciones de tu Servicio
 import com.skillup.api.rest.service.AuthService;
+import com.skillup.api.rest.service.RsaCryptoService;
 
 /**
  Controlador REST para manejar la autenticación (Login) y el Registro.
@@ -28,6 +31,24 @@ public class AuthController {
     // 4. Inyecta el servicio (la cocina)
     @Autowired
     private AuthService authService;
+
+    @Autowired
+    private RsaCryptoService rsaCryptoService;
+
+    /**
+     * Expone la llave pública RSA (SPKI Base64) y la hora del servidor para cifrado RSA-OAEP en Angular.
+     * Escucha en: GET http://localhost:8080/api/auth/public-key
+     */
+    @GetMapping("/public-key")
+    public ResponseEntity<java.util.Map<String, Object>> obtenerLlavePublica() {
+        java.util.Map<String, Object> resp = new java.util.HashMap<>();
+        resp.put("publicKey", rsaCryptoService.getPublicKeyBase64());
+        resp.put("algorithm", "RSA-OAEP-256");
+        resp.put("serverTime", System.currentTimeMillis());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(resp);
+    }
 
     /**
      * Endpoint para el Login de usuario.
