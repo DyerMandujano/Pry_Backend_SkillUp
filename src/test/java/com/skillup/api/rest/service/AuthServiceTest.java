@@ -1,6 +1,7 @@
 package com.skillup.api.rest.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,12 +25,14 @@ import com.skillup.api.rest.dtos.LoginRequest;
 import com.skillup.api.rest.dtos.LoginResponse;
 import com.skillup.api.rest.dtos.RecuperarPasswordDTO;
 import com.skillup.api.rest.dtos.RegistroRequest;
+import com.skillup.api.rest.exception.TooManyLoginAttemptsException;
 import com.skillup.api.rest.model.Estudiante;
 import com.skillup.api.rest.model.Persona;
 import com.skillup.api.rest.model.Usuario;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.StoredProcedureQuery;
+import jakarta.persistence.TypedQuery;
 
 @ExtendWith(MockitoExtension.class)
 public class AuthServiceTest {
@@ -274,7 +277,7 @@ public class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("CP-13b [Login Bloqueo]: Login falla si la cuenta fue inactivada temporalmente por 30 minutos")
+    @DisplayName("CP-13b [Login Bloqueo]: Login falla con TooManyLoginAttemptsException si la cuenta fue inactivada temporalmente por 30 minutos")
     void testLoginCuentaInactivaPorBloqueo() {
         when(storedProcedureQuery.getOutputParameterValue("es_valido")).thenReturn(false);
         when(storedProcedureQuery.getOutputParameterValue("mensaje"))
@@ -282,12 +285,57 @@ public class AuthServiceTest {
 
         LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", cifrar("clave_errada"));
 
-        RuntimeException ex = assertThrows(RuntimeException.class, () -> {
+        TooManyLoginAttemptsException ex = assertThrows(TooManyLoginAttemptsException.class, () -> {
             authService.validarLogin(loginReq);
         });
 
         assertTrue(ex.getMessage().contains("Cuenta inactiva por seguridad"));
         assertTrue(ex.getMessage().contains("30 minutos"));
+        assertEquals(1800L, ex.getRetryAfterSeconds());
+    }
+
+    @Test
+    @DisplayName("CP-13c [Login Evaluación]: Cuenta deshabilitada por evaluación final no se clasifica como 429 Too Many Requests")
+    void testLoginCuentaDeshabilitadaPorEvaluacionNoLanza429() {
+        when(storedProcedureQuery.getOutputParameterValue("es_valido")).thenReturn(false);
+        when(storedProcedureQuery.getOutputParameterValue("mensaje"))
+            .thenReturn("Su cuenta ha sido deshabilitada por límite de intentos al rendir la evaluación final.");
+
+        LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", cifrar("clave_errada"));
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> {
+            authService.validarLogin(loginReq);
+        });
+
+        assertFalse(ex instanceof TooManyLoginAttemptsException);
+        assertTrue(ex.getMessage().contains("deshabilitada"));
+    }
+
+    @Test
+    @DisplayName("CP-13d [Login Bloqueo BD]: Si el SP devuelve mensaje genérico pero Usuario tiene bloqueo temporal de 30 min en BD, lanza TooManyLoginAttemptsException")
+    @SuppressWarnings("unchecked")
+    void testLoginBloqueoDetectadoEnEntidadUsuario() {
+        when(storedProcedureQuery.getOutputParameterValue("es_valido")).thenReturn(false);
+        when(storedProcedureQuery.getOutputParameterValue("mensaje")).thenReturn("Credenciales incorrectas.");
+
+        Usuario usuarioBloqueado = new Usuario();
+        usuarioBloqueado.setUsername("76543210@skillup.pe");
+        usuarioBloqueado.setIntentosFallidos(3);
+        usuarioBloqueado.setFecBloqueoHasta(new java.util.Date(System.currentTimeMillis() + 30 * 60 * 1000L));
+
+        TypedQuery<Usuario> typedQuery = org.mockito.Mockito.mock(TypedQuery.class);
+        when(entityManager.createQuery(anyString(), org.mockito.ArgumentMatchers.eq(Usuario.class))).thenReturn(typedQuery);
+        when(typedQuery.setParameter(anyString(), any())).thenReturn(typedQuery);
+        when(typedQuery.getResultList()).thenReturn(java.util.List.of(usuarioBloqueado));
+
+        LoginRequest loginReq = new LoginRequest("76543210@skillup.pe", cifrar("clave_errada"));
+
+        TooManyLoginAttemptsException ex = assertThrows(TooManyLoginAttemptsException.class, () -> {
+            authService.validarLogin(loginReq);
+        });
+
+        assertTrue(ex.getRetryAfterSeconds() > 0 && ex.getRetryAfterSeconds() <= 1800L);
+        assertTrue(ex.getMessage().contains("30 min"));
     }
 
     @Test

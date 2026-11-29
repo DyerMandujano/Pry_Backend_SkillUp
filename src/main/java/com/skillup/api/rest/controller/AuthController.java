@@ -3,6 +3,7 @@ package com.skillup.api.rest.controller;
 // 1. Importaciones de Spring
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.skillup.api.rest.dtos.LoginRequest;
 import com.skillup.api.rest.dtos.LoginResponse;
 import com.skillup.api.rest.dtos.RegistroRequest;
+import com.skillup.api.rest.exception.TooManyLoginAttemptsException;
 // 3. Importaciones de tu Servicio
 import com.skillup.api.rest.service.AuthService;
 import com.skillup.api.rest.service.RsaCryptoService;
@@ -65,6 +67,12 @@ public class AuthController {
 
             return ResponseEntity.ok(response);
             
+        } catch (TooManyLoginAttemptsException e) {
+
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
+                                 .body(e.getMessage());
+
         } catch (RuntimeException e) {
 
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

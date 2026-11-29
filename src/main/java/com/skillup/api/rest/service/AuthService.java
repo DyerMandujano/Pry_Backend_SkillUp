@@ -1,6 +1,7 @@
 package com.skillup.api.rest.service;
 
 import java.util.List;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,6 +10,7 @@ import com.skillup.api.rest.dtos.LoginRequest;
 import com.skillup.api.rest.dtos.LoginResponse;
 import com.skillup.api.rest.dtos.RegistroRequest;
 import com.skillup.api.rest.dtos.RecuperarPasswordDTO;
+import com.skillup.api.rest.exception.TooManyLoginAttemptsException;
 import com.skillup.api.rest.model.Persona;
 import com.skillup.api.rest.model.Usuario;
 
@@ -59,7 +61,10 @@ public class AuthService {
             String mensaje = (String) sp.getOutputParameterValue("mensaje");
 
             if (esValido == null || !esValido) {
-                throw new RuntimeException(mensaje != null ? mensaje : "Credenciales incorrectas");
+                String mensajeError = (mensaje != null && !mensaje.trim().isEmpty())
+                        ? mensaje
+                        : "Credenciales incorrectas";
+                lanzarExcepcionPorFalloLogin(loginRequest.getUsername().trim(), mensajeError);
             }
 
             Integer idUsuario = (Integer) sp.getOutputParameterValue("id_usuario");
@@ -85,6 +90,109 @@ public class AuthService {
         } catch (Exception e) {
             throw new RuntimeException("Error durante la autenticación: " + e.getMessage());
         }
+    }
+
+    /**
+     * Evalúa el fallo de login devuelto por SP_ValidarLogin para distinguir
+     * credenciales inválidas (401) de bloqueo temporal por exceso de intentos (429).
+     */
+    private void lanzarExcepcionPorFalloLogin(String identificador, String mensajeError) {
+        if (esCuentaDeshabilitadaPorEvaluacion(mensajeError)) {
+            throw new RuntimeException(mensajeError);
+        }
+
+        boolean bloqueoPorMensaje = esMensajeBloqueoTemporal(mensajeError);
+        Long retryAfterSegundos = obtenerSegundosRestantesBloqueoTemporal(identificador);
+
+        if (bloqueoPorMensaje || retryAfterSegundos != null) {
+            long retryAfter = retryAfterSegundos != null ? retryAfterSegundos : 1800L;
+            String mensajeBloqueo = bloqueoPorMensaje
+                    ? mensajeError
+                    : "Cuenta bloqueada por varios intentos, inténtelo nuevamente en 30 min.";
+            throw new TooManyLoginAttemptsException(mensajeBloqueo, retryAfter);
+        }
+
+        throw new RuntimeException(mensajeError);
+    }
+
+    private boolean esCuentaDeshabilitadaPorEvaluacion(String mensaje) {
+        if (mensaje == null) {
+            return false;
+        }
+        String lower = mensaje.toLowerCase(Locale.ROOT);
+        return lower.contains("evaluación")
+                || lower.contains("evaluacion")
+                || lower.contains("deshabilitada")
+                || lower.contains("reactivación")
+                || lower.contains("reactivacion");
+    }
+
+    private boolean esMensajeBloqueoTemporal(String mensaje) {
+        if (mensaje == null) {
+            return false;
+        }
+        String lower = mensaje.toLowerCase(Locale.ROOT);
+        return lower.contains("30 min")
+                || lower.contains("intentos fallidos")
+                || lower.contains("varios intentos")
+                || lower.contains("bloquead")
+                || lower.contains("inactiv");
+    }
+
+    private Long obtenerSegundosRestantesBloqueoTemporal(String identificador) {
+        if (identificador == null || identificador.isEmpty()) {
+            return null;
+        }
+        try {
+            Usuario usuario = buscarUsuarioPorIdentificador(identificador);
+            if (usuario == null || usuario.getFecBloqueoHasta() == null || usuario.getIntentosFallidos() < 3) {
+                return null;
+            }
+            long diffMillis = usuario.getFecBloqueoHasta().getTime() - System.currentTimeMillis();
+            long maxVentanaBloqueoTemporalMs = 2L * 60 * 60 * 1000L;
+            if (diffMillis > 0 && diffMillis <= maxVentanaBloqueoTemporalMs) {
+                return Math.max(1L, (diffMillis + 999L) / 1000L);
+            }
+        } catch (Exception ignored) {
+            // Si no es posible consultar la entidad (p. ej., en tests unitarios con mocks),
+            // prevalece la detección por el mensaje devuelto por el SP.
+        }
+        return null;
+    }
+
+    private Usuario buscarUsuarioPorIdentificador(String identificador) {
+        TypedQuery<Usuario> queryUser = entityManager.createQuery(
+            "SELECT u FROM Usuario u WHERE LOWER(u.username) = LOWER(:username)", Usuario.class
+        );
+        if (queryUser != null) {
+            queryUser.setParameter("username", identificador);
+            List<Usuario> usuarios = queryUser.getResultList();
+            if (usuarios != null && !usuarios.isEmpty()) {
+                return usuarios.get(0);
+            }
+        }
+
+        TypedQuery<Persona> queryPersona = entityManager.createQuery(
+            "SELECT p FROM Persona p WHERE p.dni = :dni", Persona.class
+        );
+        if (queryPersona != null) {
+            queryPersona.setParameter("dni", identificador);
+            List<Persona> personas = queryPersona.getResultList();
+            if (personas != null && !personas.isEmpty()) {
+                int idPersona = personas.get(0).getIdPersona();
+                TypedQuery<Usuario> queryUserByPersona = entityManager.createQuery(
+                    "SELECT u FROM Usuario u WHERE u.idPersona = :idPersona", Usuario.class
+                );
+                if (queryUserByPersona != null) {
+                    queryUserByPersona.setParameter("idPersona", idPersona);
+                    List<Usuario> userList = queryUserByPersona.getResultList();
+                    if (userList != null && !userList.isEmpty()) {
+                        return userList.get(0);
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /**

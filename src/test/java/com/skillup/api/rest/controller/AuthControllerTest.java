@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -28,6 +29,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.skillup.api.rest.dtos.LoginRequest;
 import com.skillup.api.rest.dtos.LoginResponse;
 import com.skillup.api.rest.dtos.RegistroRequest;
+import com.skillup.api.rest.exception.TooManyLoginAttemptsException;
 import com.skillup.api.rest.service.AuthService;
 import com.skillup.api.rest.service.RsaCryptoService;
 
@@ -96,6 +98,25 @@ public class AuthControllerTest {
                 .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().string("Credenciales incorrectas"));
+    }
+
+    @Test
+    @DisplayName("REST-AUTH-02b [Negativo]: POST /api/auth/login tras 3 intentos fallidos retorna 429 Too Many Requests")
+    void testLogin_BloqueadoPorIntentos_Retorna429() throws Exception {
+        LoginRequest req = new LoginRequest();
+        req.setUsername("juan123");
+        req.setContrasenia("clave_incorrecta");
+
+        String msgBloqueo = "Cuenta bloqueada por varios intentos, inténtelo nuevamente en 30 min.";
+        when(authService.validarLogin(any(LoginRequest.class)))
+                .thenThrow(new TooManyLoginAttemptsException(msgBloqueo, 1800L));
+
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "1800"))
+                .andExpect(content().string(msgBloqueo));
     }
 
     @Test
