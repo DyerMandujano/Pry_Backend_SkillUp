@@ -1,10 +1,5 @@
 package com.skillup.api.rest.controller;
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,12 +23,16 @@ import com.skillup.api.rest.model.Curso;
 import com.skillup.api.rest.model.CursoMatricula;
 import com.skillup.api.rest.model.CursoNoMatricula;
 import com.skillup.api.rest.service.CursoService;
+import com.skillup.api.rest.service.FileStorageService;
 
 @RestController
 @RequestMapping("/api/cursos")
 public class CursoController {
 	  @Autowired
 	    private CursoService cursoService;
+
+	  @Autowired
+	    private FileStorageService fileStorageService;
 
 	    @GetMapping
 	    public List<Curso> listarCursos() {
@@ -62,19 +61,12 @@ public class CursoController {
 	            if (archivo == null || archivo.isEmpty()) {
 	                return ResponseEntity.badRequest().body("El archivo está vacío.");
 	            }
-	            String uploadDir = "uploads/";
-	            File dir = new File(uploadDir);
-	            if (!dir.exists()) {
-	                dir.mkdirs();
-	            }
 
 	            String originalName = archivo.getOriginalFilename();
 	            if (originalName == null || originalName.trim().isEmpty()) {
 	                originalName = "curso_" + System.currentTimeMillis() + ".jpg";
 	            }
-	            String safeName = originalName.replaceAll("\\s+", "_");
-	            Path filePath = Paths.get(uploadDir + safeName);
-	            Files.copy(archivo.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+	            String safeName = fileStorageService.guardarArchivo(archivo, originalName);
 
 	            Map<String, String> response = new HashMap<>();
 	            response.put("fileName", safeName);

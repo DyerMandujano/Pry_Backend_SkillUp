@@ -1,0 +1,143 @@
+package com.skillup.api.rest.service;
+
+import java.io.IOException;
+import java.util.Date;
+import java.util.Locale;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.skillup.api.rest.model.ArchivoAlmacenado;
+import com.skillup.api.rest.repository.ArchivoAlmacenadoRepository;
+
+import jakarta.annotation.PostConstruct;
+
+/**
+ * Servicio centralizado de almacenamiento persistente de archivos (imágenes, PDF, Word, Excel,
+ * subtítulos y comprobantes de pago) en Azure SQL (VARBINARY(MAX)).
+ * Garantiza persistencia en entornos efímeros como Render.
+ */
+@Service
+public class FileStorageService {
+
+    private static final Logger log = LoggerFactory.getLogger(FileStorageService.class);
+
+    @Autowired
+    private ArchivoAlmacenadoRepository archivoRepository;
+
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
+
+    @PostConstruct
+    public void asegurarTablaExiste() {
+        if (jdbcTemplate == null) {
+            return;
+        }
+        try {
+            jdbcTemplate.execute(
+                "IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'ArchivoAlmacenado' AND schema_id = SCHEMA_ID('dbo')) " +
+                "BEGIN " +
+                "  CREATE TABLE dbo.ArchivoAlmacenado (" +
+                "    id_archivo BIGINT IDENTITY(1,1) PRIMARY KEY, " +
+                "    nombre_archivo NVARCHAR(300) NOT NULL UNIQUE, " +
+                "    content_type NVARCHAR(150) NOT NULL, " +
+                "    tamano BIGINT NOT NULL, " +
+                "    datos VARBINARY(MAX) NOT NULL, " +
+                "    fecha_creacion DATETIME2 NOT NULL DEFAULT GETDATE()" +
+                "  ); " +
+                "END"
+            );
+            log.info("Tabla dbo.ArchivoAlmacenado verificada/lista para almacenamiento persistente.");
+        } catch (Exception e) {
+            log.warn("No se pudo verificar/crear automáticamente la tabla ArchivoAlmacenado: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Guarda o reemplaza un archivo en Azure SQL y devuelve el nombre sanitizado guardado.
+     */
+    @Transactional
+    public String guardarArchivo(MultipartFile archivo, String nombreDeseado) throws IOException {
+        if (archivo == null || archivo.isEmpty()) {
+            throw new IllegalArgumentException("El archivo está vacío.");
+        }
+
+        String baseName = (nombreDeseado != null && !nombreDeseado.trim().isEmpty())
+                ? nombreDeseado
+                : archivo.getOriginalFilename();
+
+        String safeName = sanitizarNombreArchivo(baseName);
+        byte[] bytes = archivo.getBytes();
+        String contentType = resolverContentType(safeName, archivo.getContentType());
+
+        ArchivoAlmacenado entidad = archivoRepository.findByNombreArchivo(safeName)
+                .orElseGet(ArchivoAlmacenado::new);
+
+        entidad.setNombreArchivo(safeName);
+        entidad.setContentType(contentType);
+        entidad.setTamano((long) bytes.length);
+        entidad.setDatos(bytes);
+        entidad.setFechaCreacion(new Date());
+
+        archivoRepository.save(entidad);
+        return safeName;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<ArchivoAlmacenado> obtenerArchivo(String nombreArchivo) {
+        if (nombreArchivo == null || nombreArchivo.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        String safeName = sanitizarNombreArchivo(nombreArchivo);
+        return archivoRepository.findByNombreArchivo(safeName);
+    }
+
+    public String sanitizarNombreArchivo(String rawName) {
+        if (rawName == null || rawName.trim().isEmpty()) {
+            return "archivo_" + System.currentTimeMillis();
+        }
+        // Quitar cualquier ruta (Windows o Unix) para evitar Path Traversal
+        String soloNombre = rawName.replace("\\", "/");
+        int lastSlash = soloNombre.lastIndexOf('/');
+        if (lastSlash >= 0) {
+            soloNombre = soloNombre.substring(lastSlash + 1);
+        }
+        soloNombre = soloNombre.trim().replaceAll("\\s+", "_").replace("..", "");
+        if (soloNombre.isEmpty()) {
+            return "archivo_" + System.currentTimeMillis();
+        }
+        if (soloNombre.length() > 280) {
+            soloNombre = soloNombre.substring(soloNombre.length() - 280);
+        }
+        return soloNombre;
+    }
+
+    public String resolverContentType(String fileName, String rawContentType) {
+        String lower = fileName != null ? fileName.toLowerCase(Locale.ROOT) : "";
+
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".pdf")) return "application/pdf";
+        if (lower.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        if (lower.endsWith(".doc")) return "application/msword";
+        if (lower.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        if (lower.endsWith(".xls")) return "application/vnd.ms-excel";
+        if (lower.endsWith(".pptx")) return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+        if (lower.endsWith(".vtt")) return "text/vtt; charset=UTF-8";
+        if (lower.endsWith(".srt") || lower.endsWith(".txt")) return "text/plain; charset=UTF-8";
+
+        if (rawContentType != null && !rawContentType.trim().isEmpty()) {
+            return rawContentType;
+        }
+        return "application/octet-stream";
+    }
+}

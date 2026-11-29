@@ -1,11 +1,6 @@
 package com.skillup.api.rest.controller;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.skillup.api.rest.model.Leccion;
+import com.skillup.api.rest.service.FileStorageService;
 import com.skillup.api.rest.service.LeccionService;
 
 @RestController
@@ -31,6 +27,9 @@ public class LeccionController {
 
     @Autowired
     private LeccionService leccionService;
+
+    @Autowired
+    private FileStorageService fileStorageService;
 
     @GetMapping("/seccion/{idSeccion}")
     public ResponseEntity<List<Leccion>> listarPorSeccion(@PathVariable int idSeccion) {
@@ -104,18 +103,11 @@ public class LeccionController {
         }
     }
 
-        // 🛠️ FUNCIÓN UTILITARIA: Guarda los archivos en el disco duro y asigna la URL (Refactorizado: máx. anidamiento <= 2)
+        // 🛠️ FUNCIÓN UTILITARIA: Persiste los archivos en Azure SQL y asigna la URL (Refactorizado: máx. anidamiento <= 2)
     private void guardarArchivosFisicos(Leccion leccion, List<MultipartFile> archivos) {
         // Cláusula de guarda para evitar anidamiento innecesario (Nivel 1)
         if (archivos == null || archivos.isEmpty() || leccion.getMateriales() == null) {
             return;
-        }
-
-        // Crea una carpeta llamada "uploads" en la raíz del backend si no existe
-        String uploadDir = "uploads/";
-        File dir = new File(uploadDir);
-        if (!dir.exists()) {
-            dir.mkdirs();
         }
 
         int archivoIndex = 0;
@@ -131,21 +123,19 @@ public class LeccionController {
             }
 
             MultipartFile file = archivos.get(archivoIndex);
-            guardarArchivoEnDisco(mat, file, uploadDir);
+            guardarArchivoPersistente(mat, file);
             archivoIndex++;
         }
     }
 
-    private void guardarArchivoEnDisco(com.skillup.api.rest.model.Material mat, MultipartFile file, String uploadDir) {
+    private void guardarArchivoPersistente(com.skillup.api.rest.model.Material mat, MultipartFile file) {
         try {
             // Generamos un nombre único para evitar sobreescribir archivos con el mismo nombre
-            String fileName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
-            Path filePath = Paths.get(uploadDir + fileName);
-
-            Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+            String nombreUnico = System.currentTimeMillis() + "_" + file.getOriginalFilename();
+            String safeName = fileStorageService.guardarArchivo(file, nombreUnico);
 
             // Guardamos la ruta relativa en el objeto que irá a SQL Server
-            mat.setUrlMaterial(uploadDir + fileName);
+            mat.setUrlMaterial("uploads/" + safeName);
             if (mat.getNombreArchivo() == null || mat.getNombreArchivo().trim().isEmpty()) {
                 mat.setNombreArchivo(file.getOriginalFilename());
             }
@@ -177,15 +167,9 @@ public class LeccionController {
             return;
         }
         try {
-            String uploadDir = "uploads/";
-            File dir = new File(uploadDir);
-            if (!dir.exists()) {
-                dir.mkdirs();
-            }
-            String fileName = System.currentTimeMillis() + "_" + subtitulos.getOriginalFilename();
-            Path filePath = Paths.get(uploadDir + fileName);
-            Files.copy(subtitulos.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-            leccion.setUrlSubtitulos(uploadDir + fileName);
+            String nombreUnico = System.currentTimeMillis() + "_" + subtitulos.getOriginalFilename();
+            String safeName = fileStorageService.guardarArchivo(subtitulos, nombreUnico);
+            leccion.setUrlSubtitulos("uploads/" + safeName);
 
             // Si no tiene transcripción en texto, intentamos extraer del archivo VTT/SRT/TXT
             if (leccion.getTranscripcionTexto() == null || leccion.getTranscripcionTexto().trim().isEmpty()) {

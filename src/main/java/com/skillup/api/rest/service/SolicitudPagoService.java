@@ -1,12 +1,7 @@
 package com.skillup.api.rest.service;
 
-import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -37,6 +32,9 @@ public class SolicitudPagoService {
 
     @Autowired
     private SolicitudPagoRepository solicitudPagoRepository;
+
+    @Autowired
+    private FileStorageService fileStorageService;
 
     @Autowired
     private EstudianteRepository estudianteRepository;
@@ -224,15 +222,13 @@ public class SolicitudPagoService {
         sp.setEstado("Pendiente");
 
         if (comprobante != null && !comprobante.isEmpty()) {
-            String uploadDir = "uploads/";
-            File dir = new File(uploadDir);
-            if (!dir.exists()) dir.mkdirs();
-
-            String fileName = "pago_" + System.currentTimeMillis() + "_" + comprobante.getOriginalFilename().replaceAll("\\s+", "_");
-            Path filePath = Paths.get(uploadDir + fileName);
+            String original = comprobante.getOriginalFilename() != null
+                    ? comprobante.getOriginalFilename()
+                    : "comprobante.png";
+            String nombreDeseado = "pago_" + System.currentTimeMillis() + "_" + original;
             try {
-                Files.copy(comprobante.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-                sp.setImagenComprobante(uploadDir + fileName);
+                String safeName = fileStorageService.guardarArchivo(comprobante, nombreDeseado);
+                sp.setImagenComprobante("uploads/" + safeName);
             } catch (IOException e) {
                 throw new RuntimeException("Error al guardar el comprobante de pago: " + e.getMessage());
             }

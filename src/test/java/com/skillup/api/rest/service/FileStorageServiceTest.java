@@ -1,0 +1,94 @@
+package com.skillup.api.rest.service;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
+
+import com.skillup.api.rest.model.ArchivoAlmacenado;
+import com.skillup.api.rest.repository.ArchivoAlmacenadoRepository;
+
+@ExtendWith(MockitoExtension.class)
+public class FileStorageServiceTest {
+
+    @Mock
+    private ArchivoAlmacenadoRepository archivoRepository;
+
+    @InjectMocks
+    private FileStorageService fileStorageService;
+
+    @Test
+    @DisplayName("STORAGE-01: Guarda archivo PDF en BD con nombre sanitizado y Content-Type correcto")
+    void testGuardarPdfExitoso() throws Exception {
+        byte[] contenido = "%PDF-1.4 demo".getBytes();
+        MockMultipartFile file = new MockMultipartFile(
+                "archivo", "Guia Clase 1.pdf", "application/octet-stream", contenido);
+
+        when(archivoRepository.findByNombreArchivo("Guia_Clase_1.pdf")).thenReturn(Optional.empty());
+        when(archivoRepository.save(any(ArchivoAlmacenado.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        String guardado = fileStorageService.guardarArchivo(file, "Guia Clase 1.pdf");
+
+        assertEquals("Guia_Clase_1.pdf", guardado);
+        ArgumentCaptor<ArchivoAlmacenado> captor = ArgumentCaptor.forClass(ArchivoAlmacenado.class);
+        verify(archivoRepository).save(captor.capture());
+        assertEquals("application/pdf", captor.getValue().getContentType());
+        assertArrayEquals(contenido, captor.getValue().getDatos());
+    }
+
+    @Test
+    @DisplayName("STORAGE-02: Detecta correctamente Content-Type para Word (.docx), Excel (.xlsx), PNG y VTT")
+    void testResolverContentTypes() {
+        assertEquals(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                fileStorageService.resolverContentType("tarea.docx", null));
+        assertEquals(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                fileStorageService.resolverContentType("notas.xlsx", null));
+        assertEquals("image/png", fileStorageService.resolverContentType("comprobante.png", null));
+        assertEquals("text/vtt; charset=UTF-8", fileStorageService.resolverContentType("sub.vtt", null));
+    }
+
+    @Test
+    @DisplayName("STORAGE-03: Previene Path Traversal al sanitizar nombres de archivo")
+    void testSanitizarPathTraversal() {
+        String safe = fileStorageService.sanitizarNombreArchivo("../../etc/mi archivo.png");
+        assertEquals("mi_archivo.png", safe);
+    }
+
+    @Test
+    @DisplayName("STORAGE-04: Rechaza archivo vacío")
+    void testRechazarArchivoVacio() {
+        MockMultipartFile empty = new MockMultipartFile("archivo", "vacio.pdf", "application/pdf", new byte[0]);
+        assertThrows(IllegalArgumentException.class, () -> fileStorageService.guardarArchivo(empty, "vacio.pdf"));
+    }
+
+    @Test
+    @DisplayName("STORAGE-05: Recupera archivo almacenado desde repositorio por nombre")
+    void testObtenerArchivo() {
+        ArchivoAlmacenado entidad = new ArchivoAlmacenado();
+        entidad.setNombreArchivo("curso.jpg");
+        entidad.setContentType("image/jpeg");
+        entidad.setDatos(new byte[] { 1, 2, 3 });
+
+        when(archivoRepository.findByNombreArchivo("curso.jpg")).thenReturn(Optional.of(entidad));
+
+        Optional<ArchivoAlmacenado> result = fileStorageService.obtenerArchivo("curso.jpg");
+        assertTrue(result.isPresent());
+        assertEquals("image/jpeg", result.get().getContentType());
+    }
+}
