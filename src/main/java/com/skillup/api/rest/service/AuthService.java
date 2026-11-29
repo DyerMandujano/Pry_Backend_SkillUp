@@ -1,6 +1,7 @@
 package com.skillup.api.rest.service;
 
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +24,9 @@ public class AuthService {
     @PersistenceContext
     private EntityManager entityManager;
 
+    @Autowired
+    private RsaCryptoService rsaCryptoService;
+
     /**
      * Valida el login delegando la verificación a la Base de Datos (SP_ValidarLogin)
      * La BD valida el hash criptográfico SHA2_512 con Salt y retorna los datos del usuario.
@@ -31,6 +35,8 @@ public class AuthService {
         if (loginRequest == null || loginRequest.getUsername() == null || loginRequest.getContrasenia() == null) {
             throw new RuntimeException("Credenciales incorrectas");
         }
+
+        String contraseniaDescifrada = rsaCryptoService.decryptPassword(loginRequest.getContrasenia());
 
         try {
             StoredProcedureQuery sp = entityManager.createStoredProcedureQuery("dbo.SP_ValidarLogin");
@@ -46,7 +52,7 @@ public class AuthService {
             sp.registerStoredProcedureParameter("mensaje", String.class, ParameterMode.OUT);
 
             sp.setParameter("identificador", loginRequest.getUsername().trim());
-            sp.setParameter("contrasenia", loginRequest.getContrasenia());
+            sp.setParameter("contrasenia", contraseniaDescifrada);
             sp.execute();
 
             Boolean esValido = (Boolean) sp.getOutputParameterValue("es_valido");
@@ -117,6 +123,8 @@ public class AuthService {
         Persona persona = request.getPersona();
         Usuario usuario = request.getUsuario();
 
+        String contraseniaDescifrada = rsaCryptoService.decryptPassword(usuario.getContrasenia());
+
         String nivelEducativo = (request.getEstudiante() != null && request.getEstudiante().getNivelEducativo() != null)
                 ? request.getEstudiante().getNivelEducativo() : "Superior";
         String especialidad = (request.getDocente() != null && request.getDocente().getEspecialidad() != null)
@@ -147,7 +155,7 @@ public class AuthService {
             sp.setParameter("fecha_nac", persona.getFechaDeNacimiento());
             sp.setParameter("genero", persona.getGenero());
             sp.setParameter("dni", persona.getDni() != null ? persona.getDni().trim() : null);
-            sp.setParameter("contrasenia", usuario.getContrasenia());
+            sp.setParameter("contrasenia", contraseniaDescifrada);
             sp.setParameter("rol", rol);
             sp.setParameter("nivel_educativo", nivelEducativo);
             sp.setParameter("especialidad", especialidad);
@@ -289,15 +297,18 @@ public class AuthService {
             throw new RuntimeException("Los datos de restablecimiento son obligatorios.");
         }
 
-        if (dto.getNuevaContrasenia() == null || dto.getNuevaContrasenia().trim().isEmpty()) {
+        String nuevaDescifrada = rsaCryptoService.decryptPassword(dto.getNuevaContrasenia());
+        String confirmarDescifrada = rsaCryptoService.decryptPassword(dto.getConfirmarContrasenia());
+
+        if (nuevaDescifrada == null || nuevaDescifrada.trim().isEmpty()) {
             throw new RuntimeException("La nueva contraseña no puede estar vacía.");
         }
 
-        if (!dto.getNuevaContrasenia().equals(dto.getConfirmarContrasenia())) {
+        if (!nuevaDescifrada.equals(confirmarDescifrada)) {
             throw new RuntimeException("Las contraseñas no coinciden. Verifíquelas e intente nuevamente.");
         }
 
-        if (dto.getNuevaContrasenia().length() < 8) {
+        if (nuevaDescifrada.length() < 8) {
             throw new RuntimeException("La contraseña debe tener como mínimo 8 caracteres.");
         }
 
@@ -310,7 +321,7 @@ public class AuthService {
             sp.registerStoredProcedureParameter("mensaje", String.class, ParameterMode.OUT);
 
             sp.setParameter("identificador", dto.getIdentificador() != null ? dto.getIdentificador().trim() : "");
-            sp.setParameter("nueva_contrasenia", dto.getNuevaContrasenia());
+            sp.setParameter("nueva_contrasenia", nuevaDescifrada);
             sp.setParameter("codigo_sms", (dto.getCodigoSms() != null && !dto.getCodigoSms().trim().isEmpty())
                     ? dto.getCodigoSms().trim() : null);
             sp.execute();
