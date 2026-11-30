@@ -20,6 +20,7 @@ import com.skillup.api.rest.dtos.RegistroRequest;
 import com.skillup.api.rest.exception.TooManyLoginAttemptsException;
 // 3. Importaciones de tu Servicio
 import com.skillup.api.rest.service.AuthService;
+import com.skillup.api.rest.service.PasswordRecoveryService;
 import com.skillup.api.rest.service.RsaCryptoService;
 
 /**
@@ -37,6 +38,9 @@ public class AuthController {
 
     @Autowired
     private RsaCryptoService rsaCryptoService;
+
+    @Autowired(required = false)
+    private PasswordRecoveryService passwordRecoveryService;
 
     /**
      * Expone la llave pública RSA (SPKI Base64) y la hora del servidor para cifrado RSA-OAEP en Angular.
@@ -124,6 +128,34 @@ public class AuthController {
     }
 
     /**
+     * Solicita el envío de un código OTP de 6 dígitos al correo personal de recuperación.
+     */
+    @PostMapping("/recuperar-password/solicitar")
+    public ResponseEntity<?> solicitarRecuperacion(
+            @RequestBody(required = false) java.util.Map<String, String> body,
+            jakarta.servlet.http.HttpServletRequest request) {
+        if (passwordRecoveryService == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(java.util.Map.of("mensaje", "El servicio de recuperación por correo no está disponible."));
+        }
+        try {
+            String identificador = body != null ? body.get("identificador") : null;
+            String mensaje = passwordRecoveryService.solicitarCodigoRecuperacion(identificador, resolveClientIp(request));
+            return ResponseEntity.ok(java.util.Map.of("mensaje", mensaje));
+        } catch (TooManyLoginAttemptsException e) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
+                    .body(java.util.Map.of("mensaje", ErrorSanitizer.sanitizar(e, "Espera unos minutos antes de solicitar otro código.")));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(java.util.Map.of("mensaje", ErrorSanitizer.sanitizar(e, "La recuperación por correo aún no está configurada.")));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest()
+                    .body(java.util.Map.of("mensaje", ErrorSanitizer.sanitizar(e, "No se pudo procesar la solicitud de recuperación.")));
+        }
+    }
+
+    /**
      * HU-22: Verifica si un identificador (username o DNI) existe para recuperar contraseña.
      * Escucha en: POST http://localhost:8080/api/auth/recuperar-password/verificar
      */
@@ -142,13 +174,17 @@ public class AuthController {
     }
 
     /**
-     * HU-22: Restablece la contraseña del usuario con nueva clave robusta y código SMS opcional.
+     * HU-22: Restablece la contraseña del usuario mediante OTP enviado al correo de recuperación.
      * Escucha en: POST http://localhost:8080/api/auth/recuperar-password/cambiar
      */
     @PostMapping("/recuperar-password/cambiar")
     public ResponseEntity<?> restablecerPassword(@RequestBody com.skillup.api.rest.dtos.RecuperarPasswordDTO dto) {
         try {
-            authService.restablecerContrasenia(dto);
+            if (passwordRecoveryService != null) {
+                passwordRecoveryService.restablecerConCorreoOtp(dto);
+            } else {
+                authService.restablecerContrasenia(dto);
+            }
             java.util.Map<String, String> resp = new java.util.HashMap<>();
             resp.put("mensaje", "Contraseña actualizada exitosamente. Ahora puede iniciar sesión con su nueva clave.");
             return ResponseEntity.ok(resp);
@@ -157,6 +193,41 @@ public class AuthController {
             err.put("mensaje", ErrorSanitizer.sanitizar(e, "No se pudo restablecer la contraseña."));
             return ResponseEntity.badRequest().body(err);
         }
+    }
+
+    /**
+     * Actualiza la contraseña del usuario actualmente autenticado mediante JWT.
+     */
+    @PostMapping("/cambiar-password")
+    public ResponseEntity<?> cambiarPasswordAutenticado(
+            @RequestBody com.skillup.api.rest.dtos.RecuperarPasswordDTO dto,
+            jakarta.servlet.http.HttpServletRequest request) {
+        Object attr = request != null
+                ? request.getAttribute(com.skillup.api.rest.config.JwtAuthFilter.ATTR_JWT_CLAIMS)
+                : null;
+        if (!(attr instanceof com.skillup.api.rest.service.JwtTokenService.JwtClaims claims)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(java.util.Map.of("mensaje", "No autenticado o sesión expirada."));
+        }
+        try {
+            authService.cambiarPasswordAutenticado(claims.username(), dto);
+            return ResponseEntity.ok(java.util.Map.of("mensaje", "Contraseña actualizada exitosamente."));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest()
+                    .body(java.util.Map.of("mensaje", ErrorSanitizer.sanitizar(e, "No se pudo actualizar la contraseña.")));
+        }
+    }
+
+    private String resolveClientIp(jakarta.servlet.http.HttpServletRequest request) {
+        if (request == null) {
+            return "unknown";
+        }
+        String xff = request.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.trim().isEmpty()) {
+            int comma = xff.indexOf(',');
+            return (comma > 0 ? xff.substring(0, comma) : xff).trim();
+        }
+        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
     }
 
     /**

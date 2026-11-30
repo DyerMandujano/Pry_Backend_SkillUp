@@ -1,5 +1,7 @@
 package com.skillup.api.rest.dtos;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+
 import lombok.Data;
 
 @Data
@@ -9,6 +11,9 @@ public class RecuperarPasswordDTO {
     private String nuevaContrasenia;
     private String confirmarContrasenia;
     private String codigoSms;
+
+    @JsonAlias({"codigoOtp", "codigo_otp", "codigo"})
+    private String codigoOtp;
 
     public RecuperarPasswordDTO() {
     }
@@ -56,5 +61,20 @@ public class RecuperarPasswordDTO {
 
     public void setCodigoSms(String codigoSms) {
         this.codigoSms = codigoSms;
+    }
+
+    public String getCodigoOtp() {
+        return codigoOtp;
+    }
+
+    public void setCodigoOtp(String codigoOtp) {
+        this.codigoOtp = codigoOtp;
+    }
+
+    public String getCodigoVerificacion() {
+        if (codigoOtp != null && !codigoOtp.trim().isEmpty()) {
+            return codigoOtp;
+        }
+        return codigoSms;
     }
 }

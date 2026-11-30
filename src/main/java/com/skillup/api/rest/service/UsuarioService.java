@@ -27,7 +27,9 @@ public class UsuarioService {
     //TODO RELACIONADO CON PERSONA USUARIO
     @Autowired
     private PersonaRepository personaRepository;
-    
+
+    @Autowired(required = false)
+    private PasswordRecoveryService passwordRecoveryService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -53,7 +55,16 @@ public class UsuarioService {
                 throw new RuntimeException("No se encontró el perfil para el ID " + idPersona);
             }
             // 4. Devolver el primer resultado de la lista
-            return results.get(0);
+            Persona persona = results.get(0);
+            if (passwordRecoveryService != null) {
+                try {
+                    passwordRecoveryService.obtenerCorreoRecuperacion(idPersona)
+                            .ifPresent(persona::setCorreoRecuperacion);
+                } catch (Exception e) {
+                    log.warn("No se pudo leer el correo de recuperación para idPersona={}: {}", idPersona, e.getMessage());
+                }
+            }
+            return persona;
         } catch (Exception e) {
             log.warn("Error al consultar perfil para idPersona={}: {}", idPersona, e.getMessage());
             throw new RuntimeException(ErrorSanitizer.sanitizar(e, "Error al buscar el perfil del usuario."));
@@ -114,6 +125,10 @@ public class UsuarioService {
         query.setParameter("estado", estadoFinal); 
         query.setParameter("dni", dni); 
 
+        if (passwordRecoveryService != null && datosNuevos.getCorreoRecuperacion() != null) {
+            passwordRecoveryService.validarFormatoCorreo(datosNuevos.getCorreoRecuperacion());
+        }
+
         try {
             query.execute();
         } catch (Exception e) {
@@ -131,6 +146,10 @@ public class UsuarioService {
             }
             log.error("Error al actualizar perfil para idPersona={}: {}", idPersona, err);
             throw new RuntimeException(ErrorSanitizer.sanitizar(e, "No se pudo actualizar el perfil. Verifique los datos ingresados."));
+        }
+
+        if (passwordRecoveryService != null && datosNuevos.getCorreoRecuperacion() != null) {
+            passwordRecoveryService.guardarCorreoRecuperacion(idPersona, datosNuevos.getCorreoRecuperacion());
         }
     }
     

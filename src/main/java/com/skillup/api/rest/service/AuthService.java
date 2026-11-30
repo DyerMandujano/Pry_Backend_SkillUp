@@ -39,6 +39,9 @@ public class AuthService {
     @Autowired(required = false)
     private JwtTokenService jwtTokenService;
 
+    @Autowired(required = false)
+    private PasswordRecoveryService passwordRecoveryService;
+
     @Value("${app.security.recovery.enabled:false}")
     private boolean passwordRecoveryEnabled = false;
 
@@ -276,6 +279,9 @@ public class AuthService {
         Usuario usuario = request.getUsuario();
 
         String contraseniaDescifrada = rsaCryptoService.decryptPassword(usuario.getContrasenia());
+        if (passwordRecoveryService != null && persona.getCorreoRecuperacion() != null) {
+            passwordRecoveryService.validarFormatoCorreo(persona.getCorreoRecuperacion());
+        }
 
         String nivelEducativo = (request.getEstudiante() != null && request.getEstudiante().getNivelEducativo() != null)
                 ? request.getEstudiante().getNivelEducativo() : "Superior";
@@ -322,6 +328,32 @@ public class AuthService {
 
             if (resultado == null || resultado != 0) {
                 throw new RuntimeException(mapearMensajeErrorBD(mensaje));
+            }
+
+            if (passwordRecoveryService != null && persona.getCorreoRecuperacion() != null
+                    && !persona.getCorreoRecuperacion().trim().isEmpty()) {
+                Integer idPersonaCreado = null;
+                Object idUsrObj = sp.getOutputParameterValue("id_usuario");
+                if (idUsrObj instanceof Number n) {
+                    Usuario creado = entityManager.find(Usuario.class, n.intValue());
+                    if (creado != null) {
+                        idPersonaCreado = creado.getIdPersona();
+                    }
+                }
+                if (idPersonaCreado == null && persona.getDni() != null) {
+                    TypedQuery<Persona> qP = entityManager.createQuery(
+                            "SELECT p FROM Persona p WHERE p.dni = :dni", Persona.class);
+                    if (qP != null) {
+                        qP.setParameter("dni", persona.getDni().trim());
+                        List<Persona> ps = qP.getResultList();
+                        if (ps != null && !ps.isEmpty()) {
+                            idPersonaCreado = ps.get(0).getIdPersona();
+                        }
+                    }
+                }
+                if (idPersonaCreado != null) {
+                    passwordRecoveryService.guardarCorreoRecuperacion(idPersonaCreado, persona.getCorreoRecuperacion());
+                }
             }
         } catch (RuntimeException e) {
             throw e;
@@ -541,6 +573,49 @@ public class AuthService {
             throw e;
         } catch (Exception e) {
             throw new RuntimeException(mapearMensajeErrorBD(e.getMessage()));
+        }
+    }
+
+    /**
+     * Cambio de contraseña desde el perfil del usuario ya autenticado vía JWT.
+     */
+    @Transactional
+    public void cambiarPasswordAutenticado(String usernameAutenticado, RecuperarPasswordDTO dto) {
+        if (usernameAutenticado == null || usernameAutenticado.trim().isEmpty()) {
+            throw new RuntimeException("No se pudo identificar al usuario autenticado.");
+        }
+        if (dto == null) {
+            throw new RuntimeException("Los datos de actualización son obligatorios.");
+        }
+
+        String nuevaDescifrada = rsaCryptoService.decryptPassword(dto.getNuevaContrasenia());
+        String confirmarDescifrada = rsaCryptoService.decryptPassword(dto.getConfirmarContrasenia());
+        PasswordRecoveryService.validarNuevaContrasenia(nuevaDescifrada, confirmarDescifrada);
+
+        try {
+            StoredProcedureQuery sp = entityManager.createStoredProcedureQuery("dbo.SP_ActualizarPassword");
+            sp.registerStoredProcedureParameter("identificador", String.class, ParameterMode.IN);
+            sp.registerStoredProcedureParameter("nueva_contrasenia", String.class, ParameterMode.IN);
+            sp.registerStoredProcedureParameter("codigo_sms", String.class, ParameterMode.IN);
+            sp.registerStoredProcedureParameter("resultado", Integer.class, ParameterMode.OUT);
+            sp.registerStoredProcedureParameter("mensaje", String.class, ParameterMode.OUT);
+
+            sp.setParameter("identificador", usernameAutenticado.trim());
+            sp.setParameter("nueva_contrasenia", nuevaDescifrada);
+            sp.setParameter("codigo_sms", null);
+            sp.execute();
+
+            Integer resultado = (Integer) sp.getOutputParameterValue("resultado");
+            String mensaje = (String) sp.getOutputParameterValue("mensaje");
+            if (resultado == null || resultado != 0) {
+                throw new RuntimeException(mapearMensajeErrorBD(mensaje));
+            }
+            log.info("[SECURITY] PASSWORD_CHANGED_AUTH usuario={}", usernameAutenticado.trim());
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error al actualizar contraseña autenticada para usuario={}: {}", usernameAutenticado, e.getMessage());
+            throw new RuntimeException("No se pudo actualizar la contraseña.");
         }
     }
 

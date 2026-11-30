@@ -204,4 +204,29 @@ public class JwtAuthFilterTest {
         assertEquals(200, resDoc.getStatus());
         assertNotNull(chainDoc.getRequest());
     }
+
+    @Test
+    @DisplayName("RBAC-07 [HU-22 Correo OTP]: /recuperar-password/solicitar es público y /cambiar-password exige JWT")
+    void testRecoveryAndAuthenticatedPasswordChangeRoutes() throws Exception {
+        MockHttpServletRequest reqSolicitar = new MockHttpServletRequest("POST", "/api/auth/recuperar-password/solicitar");
+        MockHttpServletResponse resSolicitar = new MockHttpServletResponse();
+        MockFilterChain chainSolicitar = new MockFilterChain();
+        filter.doFilter(reqSolicitar, resSolicitar, chainSolicitar);
+        assertEquals(200, resSolicitar.getStatus());
+        assertNotNull(chainSolicitar.getRequest());
+
+        MockHttpServletRequest reqCambiarAnon = new MockHttpServletRequest("POST", "/api/auth/cambiar-password");
+        MockHttpServletResponse resCambiarAnon = new MockHttpServletResponse();
+        filter.doFilter(reqCambiarAnon, resCambiarAnon, new MockFilterChain());
+        assertEquals(401, resCambiarAnon.getStatus());
+
+        String studentJwt = jwtTokenService.generateToken(1, 10, "est@skillup.pe", "estudiante", 50);
+        MockHttpServletRequest reqCambiarAuth = new MockHttpServletRequest("POST", "/api/auth/cambiar-password");
+        reqCambiarAuth.addHeader("Authorization", "Bearer " + studentJwt);
+        MockHttpServletResponse resCambiarAuth = new MockHttpServletResponse();
+        MockFilterChain chainCambiarAuth = new MockFilterChain();
+        filter.doFilter(reqCambiarAuth, resCambiarAuth, chainCambiarAuth);
+        assertEquals(200, resCambiarAuth.getStatus());
+        assertNotNull(chainCambiarAuth.getRequest());
+    }
 }

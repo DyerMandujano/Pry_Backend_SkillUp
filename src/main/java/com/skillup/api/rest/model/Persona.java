@@ -14,6 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
+import jakarta.persistence.Transient;
 
 @Entity 
 @Table(name = "Persona") 
@@ -54,6 +55,11 @@ public class Persona {
     @Column(name = "Celular_Verificado")
     @JsonProperty("celular_verificado")
     private Boolean celularVerificado;
+
+    @Transient
+    @JsonProperty("correo_recuperacion")
+    @JsonAlias({"correoRecuperacion", "correo_recuperacion"})
+    private String correoRecuperacion;
 
     public Persona() {
     }
@@ -147,5 +153,13 @@ public class Persona {
 
     public void setCelularVerificado(Boolean celularVerificado) {
         this.celularVerificado = celularVerificado;
+    }
+
+    public String getCorreoRecuperacion() {
+        return correoRecuperacion;
+    }
+
+    public void setCorreoRecuperacion(String correoRecuperacion) {
+        this.correoRecuperacion = correoRecuperacion;
     }
 }
