@@ -254,4 +254,34 @@ public class PasswordRecoveryServiceTest {
         verify(entityManager, never()).createStoredProcedureQuery("dbo.SP_ActualizarPassword");
         verify(usuarioRepository).save(usuarioPrueba);
     }
+
+    @Test
+    @DisplayName("MAIL-07: verificarCodigoOtp valida OTP sin consumirlo y rechaza códigos incorrectos")
+    void testVerificarCodigoOtp_SinConsumirYRechazoInvalido() {
+        stubUsuarioQuery(List.of(usuarioPrueba));
+        when(correoRecuperacionRepository.findById(20)).thenReturn(Optional.of(correoPrueba));
+        when(tokenRepository.save(any(TokenRecuperacionPassword.class))).thenAnswer(i -> i.getArgument(0));
+
+        passwordRecoveryService.solicitarCodigoRecuperacion("76543210@skillup.pe", "10.0.0.6");
+
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(emailNotificationService).enviarCodigoRecuperacion(anyString(), otpCaptor.capture(), anyInt());
+
+        ArgumentCaptor<TokenRecuperacionPassword> tokenCaptor = ArgumentCaptor.forClass(TokenRecuperacionPassword.class);
+        verify(tokenRepository).save(tokenCaptor.capture());
+        TokenRecuperacionPassword tokenActivo = tokenCaptor.getValue();
+
+        when(tokenRepository.findTopByIdUsuarioAndUsadoFalseOrderByCreadoEnDesc(10))
+                .thenReturn(Optional.of(tokenActivo));
+
+        // Código incorrecto incrementa intentos y falla
+        assertThrows(RuntimeException.class,
+                () -> passwordRecoveryService.verificarCodigoOtp("76543210@skillup.pe", "000000"));
+        assertEquals(1, tokenActivo.getIntentos());
+        assertFalse(tokenActivo.isUsado());
+
+        // Código correcto pasa sin marcar el token como usado (para que el paso 3 pueda consumirlo)
+        passwordRecoveryService.verificarCodigoOtp("76543210@skillup.pe", otpCaptor.getValue());
+        assertFalse(tokenActivo.isUsado());
+    }
 }

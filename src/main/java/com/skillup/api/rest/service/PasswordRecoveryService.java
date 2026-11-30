@@ -265,6 +265,65 @@ public class PasswordRecoveryService {
     }
 
     /**
+     * Valida que el código OTP de 6 dígitos sea correcto y esté vigente sin consumirlo todavía,
+     * permitiendo avanzar al paso de ingreso de nueva contraseña en el flujo multipaso.
+     */
+    public void verificarCodigoOtp(String identificador, String codigoOtp) {
+        if (identificador == null || identificador.trim().isEmpty()) {
+            throw new RuntimeException("El identificador es obligatorio.");
+        }
+        if (codigoOtp == null || !codigoOtp.trim().matches("\\d{6}")) {
+            throw new RuntimeException("El código de verificación de 6 dígitos es obligatorio.");
+        }
+        if (!tablasVerificadas) {
+            asegurarTablasExisten();
+        }
+
+        Optional<Usuario> usuarioOpt = resolverUsuarioPorIdentificador(identificador.trim());
+        if (usuarioOpt.isEmpty()) {
+            throw new RuntimeException(MENSAJE_OTP_INVALIDO);
+        }
+        validarTokenActivoSinConsumir(usuarioOpt.get(), codigoOtp.trim());
+        log.info("[SECURITY] RECOVERY_OTP_VERIFIED idUsuario={}", usuarioOpt.get().getIdUsuario());
+    }
+
+    private TokenRecuperacionPassword validarTokenActivoSinConsumir(Usuario usuario, String codigoOtp) {
+        Optional<TokenRecuperacionPassword> tokenOpt =
+                tokenRepository.findTopByIdUsuarioAndUsadoFalseOrderByCreadoEnDesc(usuario.getIdUsuario());
+        if (tokenOpt.isEmpty()) {
+            throw new RuntimeException(MENSAJE_OTP_INVALIDO);
+        }
+
+        TokenRecuperacionPassword token = tokenOpt.get();
+        Date ahora = new Date();
+        if (token.getExpiraEn() == null || token.getExpiraEn().before(ahora)) {
+            token.setUsado(true);
+            tokenRepository.save(token);
+            throw new RuntimeException(MENSAJE_OTP_INVALIDO);
+        }
+
+        int limiteIntentos = Math.max(1, maxAttempts);
+        if (token.getIntentos() >= limiteIntentos) {
+            token.setUsado(true);
+            tokenRepository.save(token);
+            throw new RuntimeException(MENSAJE_OTP_INVALIDO);
+        }
+
+        if (!verificarHashOtp(token.getCodigoHash(), codigoOtp)) {
+            int nuevosIntentos = token.getIntentos() + 1;
+            token.setIntentos(nuevosIntentos);
+            if (nuevosIntentos >= limiteIntentos) {
+                token.setUsado(true);
+            }
+            tokenRepository.save(token);
+            log.warn("[SECURITY] RECOVERY_OTP_INVALID idUsuario={} intentos={}", usuario.getIdUsuario(), nuevosIntentos);
+            throw new RuntimeException(MENSAJE_OTP_INVALIDO);
+        }
+
+        return token;
+    }
+
+    /**
      * Valida el OTP recibido por correo y actualiza la contraseña sin silenciar ni revertir el conteo de intentos fallidos.
      */
     public void restablecerConCorreoOtp(RecuperarPasswordDTO dto) {
@@ -288,38 +347,7 @@ public class PasswordRecoveryService {
             throw new RuntimeException(MENSAJE_OTP_INVALIDO);
         }
         Usuario usuario = usuarioOpt.get();
-
-        Optional<TokenRecuperacionPassword> tokenOpt =
-                tokenRepository.findTopByIdUsuarioAndUsadoFalseOrderByCreadoEnDesc(usuario.getIdUsuario());
-        if (tokenOpt.isEmpty()) {
-            throw new RuntimeException(MENSAJE_OTP_INVALIDO);
-        }
-
-        TokenRecuperacionPassword token = tokenOpt.get();
-        Date ahora = new Date();
-        if (token.getExpiraEn() == null || token.getExpiraEn().before(ahora)) {
-            token.setUsado(true);
-            tokenRepository.save(token);
-            throw new RuntimeException(MENSAJE_OTP_INVALIDO);
-        }
-
-        int limiteIntentos = Math.max(1, maxAttempts);
-        if (token.getIntentos() >= limiteIntentos) {
-            token.setUsado(true);
-            tokenRepository.save(token);
-            throw new RuntimeException(MENSAJE_OTP_INVALIDO);
-        }
-
-        if (!verificarHashOtp(token.getCodigoHash(), codigoOtp.trim())) {
-            int nuevosIntentos = token.getIntentos() + 1;
-            token.setIntentos(nuevosIntentos);
-            if (nuevosIntentos >= limiteIntentos) {
-                token.setUsado(true);
-            }
-            tokenRepository.save(token);
-            log.warn("[SECURITY] RECOVERY_OTP_INVALID idUsuario={} intentos={}", usuario.getIdUsuario(), nuevosIntentos);
-            throw new RuntimeException(MENSAJE_OTP_INVALIDO);
-        }
+        TokenRecuperacionPassword token = validarTokenActivoSinConsumir(usuario, codigoOtp.trim());
 
         String hashBcrypt = getPasswordSecurityService().hashear(nuevaDescifrada);
 

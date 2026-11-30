@@ -174,6 +174,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return path.equals("/api/auth/login")
                     || path.equals("/api/auth/registrar")
                     || path.equals("/api/auth/recuperar-password/solicitar")
+                    || path.equals("/api/auth/recuperar-password/validar-codigo")
                     || path.equals("/api/auth/recuperar-password/verificar")
                     || path.equals("/api/auth/recuperar-password/cambiar")
                     || path.equals("/api/auth/sms/generar")

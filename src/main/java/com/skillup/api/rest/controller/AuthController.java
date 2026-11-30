@@ -158,6 +158,28 @@ public class AuthController {
     }
 
     /**
+     * HU-22: Valida el código OTP de 6 dígitos antes de pasar a la pantalla de nueva contraseña.
+     * Escucha en: POST /api/auth/recuperar-password/validar-codigo
+     */
+    @PostMapping("/recuperar-password/validar-codigo")
+    public ResponseEntity<?> validarCodigoRecuperacion(@RequestBody java.util.Map<String, String> body) {
+        if (passwordRecoveryService == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(java.util.Map.of("mensaje", "El servicio de recuperación por correo no está disponible."));
+        }
+        try {
+            String identificador = body != null ? body.get("identificador") : null;
+            String codigoOtp = body != null ? body.get("codigoOtp") : null;
+            passwordRecoveryService.verificarCodigoOtp(identificador, codigoOtp);
+            return ResponseEntity.ok(java.util.Map.of(
+                    "mensaje", "Código verificado correctamente. Ahora puedes definir tu nueva contraseña."));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest()
+                    .body(java.util.Map.of("mensaje", ErrorSanitizer.sanitizar(e, "Código de verificación inválido o expirado.")));
+        }
+    }
+
+    /**
      * HU-22: Verifica si un identificador (username o DNI) existe para recuperar contraseña.
      * Escucha en: POST http://localhost:8080/api/auth/recuperar-password/verificar
      */
