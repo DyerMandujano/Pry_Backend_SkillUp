@@ -13,7 +13,7 @@ import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 
 @Entity
-@Table(name = "ArchivoAlmacenado")
+@Table(name = "archivo_almacenado")
 public class ArchivoAlmacenado {
 
     @Id

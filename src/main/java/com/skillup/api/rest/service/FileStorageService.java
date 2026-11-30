@@ -42,16 +42,18 @@ public class FileStorageService {
     @Autowired(required = false)
     private JdbcTemplate jdbcTemplate;
 
+    private volatile boolean tablaVerificada = false;
+
     @PostConstruct
-    public void asegurarTablaExiste() {
-        if (jdbcTemplate == null) {
+    public synchronized void asegurarTablaExiste() {
+        if (tablaVerificada || jdbcTemplate == null) {
             return;
         }
         try {
             jdbcTemplate.execute(
-                "IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'ArchivoAlmacenado' AND schema_id = SCHEMA_ID('dbo')) " +
+                "IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'archivo_almacenado' AND schema_id = SCHEMA_ID('dbo')) " +
                 "BEGIN " +
-                "  CREATE TABLE dbo.ArchivoAlmacenado (" +
+                "  CREATE TABLE dbo.archivo_almacenado (" +
                 "    id_archivo BIGINT IDENTITY(1,1) PRIMARY KEY, " +
                 "    nombre_archivo NVARCHAR(300) NOT NULL UNIQUE, " +
                 "    content_type NVARCHAR(150) NOT NULL, " +
@@ -61,9 +63,10 @@ public class FileStorageService {
                 "  ); " +
                 "END"
             );
-            log.info("Tabla dbo.ArchivoAlmacenado verificada/lista para almacenamiento persistente.");
+            tablaVerificada = true;
+            log.info("Tabla dbo.archivo_almacenado verificada/lista para almacenamiento persistente.");
         } catch (Exception e) {
-            log.warn("No se pudo verificar/crear automáticamente la tabla ArchivoAlmacenado: {}", e.getMessage());
+            log.warn("No se pudo verificar/crear automáticamente la tabla archivo_almacenado: {}", e.getMessage());
         }
     }
 
@@ -74,6 +77,9 @@ public class FileStorageService {
     public String guardarArchivo(MultipartFile archivo, String nombreDeseado) throws IOException {
         if (archivo == null || archivo.isEmpty()) {
             throw new IllegalArgumentException("El archivo está vacío.");
+        }
+        if (!tablaVerificada) {
+            asegurarTablaExiste();
         }
 
         String baseName = (nombreDeseado != null && !nombreDeseado.trim().isEmpty())
@@ -113,10 +119,13 @@ public class FileStorageService {
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<ArchivoAlmacenado> obtenerArchivo(String nombreArchivo) {
         if (nombreArchivo == null || nombreArchivo.trim().isEmpty()) {
             return Optional.empty();
+        }
+        if (!tablaVerificada) {
+            asegurarTablaExiste();
         }
         String safeName = sanitizarNombreArchivo(nombreArchivo);
         return archivoRepository.findByNombreArchivo(safeName);
