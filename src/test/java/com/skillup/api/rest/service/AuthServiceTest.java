@@ -29,6 +29,7 @@ import com.skillup.api.rest.exception.TooManyLoginAttemptsException;
 import com.skillup.api.rest.model.Estudiante;
 import com.skillup.api.rest.model.Persona;
 import com.skillup.api.rest.model.Usuario;
+import com.skillup.api.rest.repository.UsuarioRepository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.StoredProcedureQuery;
@@ -48,6 +49,12 @@ public class AuthServiceTest {
 
     @Spy
     private JwtTokenService jwtTokenService = new JwtTokenService();
+
+    @Spy
+    private PasswordSecurityService passwordSecurityService = new PasswordSecurityService(10);
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
 
     @InjectMocks
     private AuthService authService;
@@ -443,5 +450,118 @@ public class AuthServiceTest {
         assertTrue((Boolean) resp.get("tieneCelular"));
         assertEquals("987***321", resp.get("celularEnmascarado"));
         assertFalse(resp.containsKey("celular"));
+    }
+
+    @Test
+    @DisplayName("CP-20 [H12]: Login híbrido valida cuenta BCrypt directamente, emite JWT y respeta bloqueo al 3er fallo")
+    @SuppressWarnings("unchecked")
+    void testLoginHibridoBcryptYBloqueoAtomico() {
+        String hashBcrypt = passwordSecurityService.hashear("ClaveBcrypt#1");
+        Usuario u = new Usuario();
+        u.setIdUsuario(77);
+        u.setIdPersona(88);
+        u.setUsername("bcrypt@skillup.pe");
+        u.setRol("estudiante");
+        u.setContrasenia(hashBcrypt);
+        u.setIntentosFallidos(0);
+
+        Persona p = new Persona();
+        p.setIdPersona(88);
+        p.setNombres("Ana");
+        p.setApellidos("Torres");
+        p.setEstado(1);
+
+        Estudiante est = new Estudiante();
+        est.setIdEstudiante(99);
+        est.setIdPersona(88);
+        est.setEstado(1);
+
+        TypedQuery<Usuario> qUser = org.mockito.Mockito.mock(TypedQuery.class);
+        when(entityManager.createQuery(
+                "SELECT u FROM Usuario u WHERE LOWER(u.username) = LOWER(:username)", Usuario.class))
+                .thenReturn(qUser);
+        when(qUser.setParameter(anyString(), any())).thenReturn(qUser);
+        when(qUser.getResultList()).thenReturn(java.util.List.of(u));
+        when(entityManager.find(Persona.class, 88)).thenReturn(p);
+
+        TypedQuery<Estudiante> qEst = org.mockito.Mockito.mock(TypedQuery.class);
+        when(entityManager.createQuery(
+                "SELECT e FROM Estudiante e WHERE e.idPersona = :idp", Estudiante.class))
+                .thenReturn(qEst);
+        when(qEst.setParameter(anyString(), any())).thenReturn(qEst);
+        when(qEst.getResultList()).thenReturn(java.util.List.of(est));
+
+        // 1. Login correcto -> emite JWT sin invocar SP_ValidarLogin
+        LoginResponse ok = authService.validarLogin(new LoginRequest("bcrypt@skillup.pe", cifrar("ClaveBcrypt#1")), "10.1.1.1");
+        assertEquals("bcrypt@skillup.pe", ok.getUsername());
+        assertEquals("Ana Torres", ok.getNombreCompleto());
+        assertEquals(99, ok.getIdRolEspecifico());
+        assertNotNull(ok.getToken());
+
+        // 2. Fallo en el 3er intento -> llama registro atómico y lanza TooManyLoginAttemptsException (429)
+        u.setIntentosFallidos(2);
+        assertThrows(TooManyLoginAttemptsException.class, () ->
+                authService.validarLogin(new LoginRequest("bcrypt@skillup.pe", cifrar("ClaveErrada#1")), "10.1.1.1"));
+        verify(usuarioRepository).registrarFalloLoginAtomico(org.mockito.ArgumentMatchers.eq(77), any(), any());
+    }
+
+    @Test
+    @DisplayName("CP-21 [H11]: Rate limit por IP bloquea con 429 al superar intentos fallidos desde la misma IP")
+    void testRateLimitPorIpEnLogin() {
+        authService.setLoginIpMaxAttempts(2);
+        when(storedProcedureQuery.getOutputParameterValue("es_valido")).thenReturn(false);
+        when(storedProcedureQuery.getOutputParameterValue("mensaje")).thenReturn("Credenciales incorrectas.");
+
+        assertThrows(RuntimeException.class, () ->
+                authService.validarLogin(new LoginRequest("u1@skillup.pe", cifrar("Mal#1234")), "198.51.100.7"));
+        assertThrows(RuntimeException.class, () ->
+                authService.validarLogin(new LoginRequest("u2@skillup.pe", cifrar("Mal#1234")), "198.51.100.7"));
+
+        // 3er intento desde la misma IP -> 429 TooManyLoginAttemptsException
+        TooManyLoginAttemptsException ex = assertThrows(TooManyLoginAttemptsException.class, () ->
+                authService.validarLogin(new LoginRequest("u3@skillup.pe", cifrar("Mal#1234")), "198.51.100.7"));
+        assertTrue(ex.getRetryAfterSeconds() > 0);
+    }
+
+    @Test
+    @DisplayName("CP-22 [H12]: Migración progresiva condicional al iniciar sesión no bloquea si falla el guardado")
+    @SuppressWarnings("unchecked")
+    void testMigracionProgresivaSinBloquearAcceso() {
+        authService.setMigrateOnLogin(true);
+
+        Usuario legacy = new Usuario();
+        legacy.setIdUsuario(10);
+        legacy.setIdPersona(20);
+        legacy.setUsername("76543210@skillup.pe");
+        legacy.setContrasenia("salt:sha512legacyhash");
+
+        TypedQuery<Usuario> qUser = org.mockito.Mockito.mock(TypedQuery.class);
+        when(entityManager.createQuery(
+                "SELECT u FROM Usuario u WHERE LOWER(u.username) = LOWER(:username)", Usuario.class))
+                .thenReturn(qUser);
+        when(qUser.setParameter(anyString(), any())).thenReturn(qUser);
+        when(qUser.getResultList()).thenReturn(java.util.List.of(legacy));
+
+        when(storedProcedureQuery.getOutputParameterValue("es_valido")).thenReturn(true);
+        when(storedProcedureQuery.getOutputParameterValue("id_usuario")).thenReturn(10);
+        when(storedProcedureQuery.getOutputParameterValue("id_persona")).thenReturn(20);
+        when(storedProcedureQuery.getOutputParameterValue("rol")).thenReturn("estudiante");
+        when(storedProcedureQuery.getOutputParameterValue("nombre_completo")).thenReturn("Carlos Mendoza");
+        when(storedProcedureQuery.getOutputParameterValue("usuario_retorno")).thenReturn("76543210@skillup.pe");
+        when(storedProcedureQuery.getOutputParameterValue("id_rol_especifico")).thenReturn(5);
+
+        when(usuarioRepository.actualizarPasswordSiCoincide(
+                org.mockito.ArgumentMatchers.eq(10),
+                org.mockito.ArgumentMatchers.eq("salt:sha512legacyhash"),
+                anyString()))
+                .thenThrow(new RuntimeException("Error transitorio BD"));
+
+        // Aunque falle el guardado del hash BCrypt, el login válido NO se bloquea
+        LoginResponse resp = authService.validarLogin(new LoginRequest("76543210@skillup.pe", cifrar("123456")), "10.2.2.2");
+        assertNotNull(resp.getToken());
+        verify(usuarioRepository).actualizarPasswordSiCoincide(
+                org.mockito.ArgumentMatchers.eq(10),
+                org.mockito.ArgumentMatchers.eq("salt:sha512legacyhash"),
+                anyString());
     }
 }

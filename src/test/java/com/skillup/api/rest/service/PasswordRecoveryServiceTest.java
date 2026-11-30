@@ -219,7 +219,7 @@ public class PasswordRecoveryServiceTest {
     }
 
     @Test
-    @DisplayName("MAIL-06 [H03/H04]: OTP válido y clave RSA-OAEP cambian contraseña y limpian bloqueo")
+    @DisplayName("MAIL-06 [H03/H04/H12]: OTP válido y clave RSA-OAEP guardan hash BCrypt directo y limpian bloqueo")
     void testRestablecerConOtp_Exitoso() {
         stubUsuarioQuery(List.of(usuarioPrueba));
         when(correoRecuperacionRepository.findById(20)).thenReturn(Optional.of(correoPrueba));
@@ -237,13 +237,6 @@ public class PasswordRecoveryServiceTest {
         when(tokenRepository.findTopByIdUsuarioAndUsadoFalseOrderByCreadoEnDesc(10))
                 .thenReturn(Optional.of(tokenActivo));
 
-        when(entityManager.createStoredProcedureQuery("dbo.SP_ActualizarPassword")).thenReturn(storedProcedureQuery);
-        when(storedProcedureQuery.registerStoredProcedureParameter(anyString(), any(), any())).thenReturn(storedProcedureQuery);
-        when(storedProcedureQuery.setParameter(anyString(), any())).thenReturn(storedProcedureQuery);
-        when(storedProcedureQuery.execute()).thenReturn(true);
-        when(storedProcedureQuery.getOutputParameterValue("resultado")).thenReturn(0);
-        when(storedProcedureQuery.getOutputParameterValue("mensaje")).thenReturn("OK");
-
         RecuperarPasswordDTO dto = new RecuperarPasswordDTO();
         dto.setIdentificador("76543210@skillup.pe");
         dto.setCodigoOtp(otpCaptor.getValue());
@@ -252,14 +245,13 @@ public class PasswordRecoveryServiceTest {
 
         passwordRecoveryService.restablecerConCorreoOtp(dto);
 
+        PasswordSecurityService pwdSec = new PasswordSecurityService();
         assertTrue(tokenActivo.isUsado());
         assertEquals(0, usuarioPrueba.getIntentosFallidos());
         assertNull(usuarioPrueba.getFecBloqueoHasta());
-        verify(storedProcedureQuery).registerStoredProcedureParameter("identificador", String.class, ParameterMode.IN);
-        verify(storedProcedureQuery).setParameter("identificador", "76543210@skillup.pe");
-        verify(storedProcedureQuery).setParameter("nueva_contrasenia", "NuevaClave#2026");
-        verify(storedProcedureQuery).setParameter("codigo_sms", null);
-        verify(storedProcedureQuery).execute();
+        assertTrue(pwdSec.esHashBcrypt(usuarioPrueba.getContrasenia()));
+        assertTrue(pwdSec.verificar("NuevaClave#2026", usuarioPrueba.getContrasenia()));
+        verify(entityManager, never()).createStoredProcedureQuery("dbo.SP_ActualizarPassword");
         verify(usuarioRepository).save(usuarioPrueba);
     }
 }

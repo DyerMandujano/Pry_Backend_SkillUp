@@ -72,7 +72,7 @@ public class AuthControllerTest {
             10
         );
 
-        when(authService.validarLogin(any(LoginRequest.class))).thenReturn(resp);
+        when(authService.validarLogin(any(LoginRequest.class), any())).thenReturn(resp);
 
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -90,7 +90,7 @@ public class AuthControllerTest {
         req.setUsername("usuario_invalido");
         req.setContrasenia("clave_incorrecta");
 
-        when(authService.validarLogin(any(LoginRequest.class)))
+        when(authService.validarLogin(any(LoginRequest.class), any()))
                 .thenThrow(new RuntimeException("Credenciales incorrectas"));
 
         mockMvc.perform(post("/api/auth/login")
@@ -108,7 +108,7 @@ public class AuthControllerTest {
         req.setContrasenia("clave_incorrecta");
 
         String msgBloqueo = "Cuenta bloqueada por varios intentos, inténtelo nuevamente en 30 min.";
-        when(authService.validarLogin(any(LoginRequest.class)))
+        when(authService.validarLogin(any(LoginRequest.class), any()))
                 .thenThrow(new TooManyLoginAttemptsException(msgBloqueo, 1800L));
 
         mockMvc.perform(post("/api/auth/login")

@@ -63,11 +63,13 @@ public class AuthController {
      * Reemplaza tu antiguo LoginServlet.doPost()
      */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
+    public ResponseEntity<?> login(
+            @RequestBody LoginRequest loginRequest,
+            jakarta.servlet.http.HttpServletRequest request) {
         
         try {
-            // 1. Llama a la cocina (servicio) para validar
-            LoginResponse response = authService.validarLogin(loginRequest);
+            // 1. Llama a la cocina (servicio) para validar (con rate limit por IP y login híbrido BCrypt)
+            LoginResponse response = authService.validarLogin(loginRequest, resolveClientIp(request));
             
 
             return ResponseEntity.ok(response);

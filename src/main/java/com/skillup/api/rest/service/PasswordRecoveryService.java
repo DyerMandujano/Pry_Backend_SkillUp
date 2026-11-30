@@ -84,6 +84,16 @@ public class PasswordRecoveryService {
     @Autowired
     private UsuarioRepository usuarioRepository;
 
+    @Autowired(required = false)
+    private PasswordSecurityService passwordSecurityService;
+
+    private PasswordSecurityService getPasswordSecurityService() {
+        if (this.passwordSecurityService == null) {
+            this.passwordSecurityService = new PasswordSecurityService();
+        }
+        return this.passwordSecurityService;
+    }
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -311,10 +321,12 @@ public class PasswordRecoveryService {
             throw new RuntimeException(MENSAJE_OTP_INVALIDO);
         }
 
+        String hashBcrypt = getPasswordSecurityService().hashear(nuevaDescifrada);
+
         Runnable aplicarCambio = () -> {
             token.setUsado(true);
             tokenRepository.save(token);
-            ejecutarSpActualizarPassword(usuario.getUsername(), nuevaDescifrada);
+            usuario.setContrasenia(hashBcrypt);
             usuario.setIntentosFallidos(0);
             usuario.setFecBloqueoHasta(null);
             usuarioRepository.save(usuario);
@@ -326,31 +338,11 @@ public class PasswordRecoveryService {
             aplicarCambio.run();
         }
 
-        log.info("[SECURITY] RECOVERY_PASSWORD_RESET_EMAIL idUsuario={}", usuario.getIdUsuario());
+        log.info("[SECURITY] RECOVERY_PASSWORD_RESET_EMAIL_BCRYPT idUsuario={}", usuario.getIdUsuario());
     }
 
     public static void validarNuevaContrasenia(String nueva, String confirmar) {
-        if (nueva == null || nueva.trim().isEmpty()) {
-            throw new RuntimeException("La nueva contraseña no puede estar vacía.");
-        }
-        if (!nueva.equals(confirmar)) {
-            throw new RuntimeException("Las contraseñas no coinciden. Verifíquelas e intente nuevamente.");
-        }
-        if (nueva.length() < 8) {
-            throw new RuntimeException("La contraseña debe tener como mínimo 8 caracteres.");
-        }
-        if (!PAT_UPPER.matcher(nueva).find()) {
-            throw new RuntimeException("La contraseña debe incluir al menos una letra mayúscula (A-Z).");
-        }
-        if (!PAT_LOWER.matcher(nueva).find()) {
-            throw new RuntimeException("La contraseña debe incluir al menos una letra minúscula (a-z).");
-        }
-        if (!PAT_DIGIT.matcher(nueva).find()) {
-            throw new RuntimeException("La contraseña debe incluir al menos un número (0-9).");
-        }
-        if (!PAT_SPECIAL.matcher(nueva).find()) {
-            throw new RuntimeException("La contraseña debe incluir al menos un carácter especial o signo.");
-        }
+        PasswordSecurityService.validarPoliticaYLongitud(nueva, confirmar);
     }
 
     private void verificarRateLimit(String identificador, String clientIp) {

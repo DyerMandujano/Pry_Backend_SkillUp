@@ -1,13 +1,20 @@
 package com.skillup.api.rest.service;
 
+import java.util.ArrayDeque;
+import java.util.Date;
+import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.skillup.api.rest.config.ErrorSanitizer;
 
@@ -16,8 +23,11 @@ import com.skillup.api.rest.dtos.LoginResponse;
 import com.skillup.api.rest.dtos.RegistroRequest;
 import com.skillup.api.rest.dtos.RecuperarPasswordDTO;
 import com.skillup.api.rest.exception.TooManyLoginAttemptsException;
+import com.skillup.api.rest.model.Docente;
+import com.skillup.api.rest.model.Estudiante;
 import com.skillup.api.rest.model.Persona;
 import com.skillup.api.rest.model.Usuario;
+import com.skillup.api.rest.repository.UsuarioRepository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.ParameterMode;
@@ -42,17 +52,44 @@ public class AuthService {
     @Autowired(required = false)
     private PasswordRecoveryService passwordRecoveryService;
 
+    @Autowired(required = false)
+    private PasswordSecurityService passwordSecurityService;
+
+    @Autowired(required = false)
+    private UsuarioRepository usuarioRepository;
+
+    @Autowired(required = false)
+    private PlatformTransactionManager transactionManager;
+
     @Value("${app.security.recovery.enabled:false}")
     private boolean passwordRecoveryEnabled = false;
 
     @Value("${app.security.sms.expose-simulated-code:false}")
     private boolean exposeSimulatedSmsCode = false;
 
+    @Value("${app.security.password.migrate-on-login:false}")
+    private boolean migrateOnLogin = false;
+
+    @Value("${app.security.login.ip-max-attempts:20}")
+    private int loginIpMaxAttempts = 20;
+
+    @Value("${app.security.login.ip-window-minutes:15}")
+    private int loginIpWindowMinutes = 15;
+
+    private final ConcurrentHashMap<String, Deque<Long>> loginFailuresByIp = new ConcurrentHashMap<>();
+
     private JwtTokenService getJwtService() {
         if (this.jwtTokenService == null) {
             this.jwtTokenService = new JwtTokenService();
         }
         return this.jwtTokenService;
+    }
+
+    private PasswordSecurityService getPasswordSecurityService() {
+        if (this.passwordSecurityService == null) {
+            this.passwordSecurityService = new PasswordSecurityService();
+        }
+        return this.passwordSecurityService;
     }
 
     public void setPasswordRecoveryEnabled(boolean passwordRecoveryEnabled) {
@@ -63,16 +100,38 @@ public class AuthService {
         this.exposeSimulatedSmsCode = exposeSimulatedSmsCode;
     }
 
+    public void setMigrateOnLogin(boolean migrateOnLogin) {
+        this.migrateOnLogin = migrateOnLogin;
+    }
+
+    public void setLoginIpMaxAttempts(int loginIpMaxAttempts) {
+        this.loginIpMaxAttempts = loginIpMaxAttempts;
+    }
+
     /**
-     * Valida el login delegando la verificación a la Base de Datos (SP_ValidarLogin)
-     * La BD valida el hash criptográfico SHA2_512 con Salt y retorna los datos del usuario.
+     * Valida el login de forma híbrida:
+     * - Si el hash guardado es BCrypt ($2a$/$2b$/$2y$), valida en Java con BCryptPasswordEncoder y bloqueo atómico.
+     * - Si es legado (salt:SHA2_512), delega a SP_ValidarLogin y (si migrateOnLogin=true) migra el hash en segundo plano seguro.
      */
     public LoginResponse validarLogin(LoginRequest loginRequest) {
+        return validarLogin(loginRequest, null);
+    }
+
+    public LoginResponse validarLogin(LoginRequest loginRequest, String clientIp) {
         if (loginRequest == null || loginRequest.getUsername() == null || loginRequest.getContrasenia() == null) {
             throw new RuntimeException("Credenciales incorrectas");
         }
 
+        verificarRateLimitIp(clientIp);
+
+        String identificador = loginRequest.getUsername().trim();
         String contraseniaDescifrada = rsaCryptoService.decryptPassword(loginRequest.getContrasenia());
+        PasswordSecurityService pwdSec = getPasswordSecurityService();
+
+        Usuario usuarioExistente = buscarUsuarioPorIdentificadorSafe(identificador);
+        if (usuarioExistente != null && pwdSec.esHashBcrypt(usuarioExistente.getContrasenia())) {
+            return autenticarConBcrypt(usuarioExistente, contraseniaDescifrada, identificador, clientIp);
+        }
 
         try {
             StoredProcedureQuery sp = entityManager.createStoredProcedureQuery("dbo.SP_ValidarLogin");
@@ -87,7 +146,7 @@ public class AuthService {
             sp.registerStoredProcedureParameter("id_rol_especifico", Integer.class, ParameterMode.OUT);
             sp.registerStoredProcedureParameter("mensaje", String.class, ParameterMode.OUT);
 
-            sp.setParameter("identificador", loginRequest.getUsername().trim());
+            sp.setParameter("identificador", identificador);
             sp.setParameter("contrasenia", contraseniaDescifrada);
             sp.execute();
 
@@ -95,10 +154,11 @@ public class AuthService {
             String mensaje = (String) sp.getOutputParameterValue("mensaje");
 
             if (esValido == null || !esValido) {
+                registrarFalloIp(clientIp);
                 String mensajeError = (mensaje != null && !mensaje.trim().isEmpty())
                         ? mensaje
                         : "Credenciales incorrectas";
-                lanzarExcepcionPorFalloLogin(loginRequest.getUsername().trim(), mensajeError);
+                lanzarExcepcionPorFalloLogin(identificador, mensajeError);
             }
 
             Integer idUsuario = (Integer) sp.getOutputParameterValue("id_usuario");
@@ -107,6 +167,12 @@ public class AuthService {
             String nombreCompleto = (String) sp.getOutputParameterValue("nombre_completo");
             String usuarioRetorno = (String) sp.getOutputParameterValue("usuario_retorno");
             Integer idRolEspecifico = (Integer) sp.getOutputParameterValue("id_rol_especifico");
+
+            // Migración progresiva (Lazy Migration) sin bloquear un login válido si falla
+            if (migrateOnLogin && idUsuario != null && usuarioRepository != null) {
+                String hashAnterior = (usuarioExistente != null) ? usuarioExistente.getContrasenia() : null;
+                migrarPasswordABcryptSinBloquear(idUsuario, hashAnterior, contraseniaDescifrada);
+            }
 
             String token = getJwtService().generateToken(
                 idUsuario != null ? idUsuario : 0,
@@ -131,8 +197,222 @@ public class AuthService {
             throw e;
         } catch (Exception e) {
             log.error("Error inesperado durante validación de login para usuario={}: {}",
-                    loginRequest.getUsername(), e.getMessage());
+                    identificador, e.getMessage());
             throw new RuntimeException("Error interno durante la autenticación.");
+        }
+    }
+
+    private LoginResponse autenticarConBcrypt(
+            Usuario usuario,
+            String contraseniaDescifrada,
+            String identificador,
+            String clientIp) {
+
+        Date ahora = new Date();
+        Persona persona = entityManager != null ? entityManager.find(Persona.class, usuario.getIdPersona()) : null;
+
+        if (persona != null && persona.getEstado() == 0) {
+            log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
+            throw new RuntimeException("Su cuenta ha sido deshabilitada por límite de intentos al rendir la evaluación final.");
+        }
+
+        Integer idRolEspecifico = resolverIdRolEspecificoYValidarActivo(usuario, identificador);
+
+        if (usuario.getFecBloqueoHasta() != null && usuario.getFecBloqueoHasta().after(ahora)) {
+            long diffMillis = usuario.getFecBloqueoHasta().getTime() - ahora.getTime();
+            long maxVentanaBloqueoTemporalMs = 2L * 60 * 60 * 1000L;
+            if (diffMillis <= maxVentanaBloqueoTemporalMs) {
+                long retryAfter = Math.max(1L, (diffMillis + 999L) / 1000L);
+                log.warn("[SECURITY] LOGIN_BLOCKED_429 identificador={} retryAfter={}", identificador, retryAfter);
+                throw new TooManyLoginAttemptsException(
+                        "Cuenta inactiva por seguridad durante 30 minutos debido a 3 intentos fallidos.",
+                        retryAfter);
+            }
+            log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
+            throw new RuntimeException("Su cuenta ha sido deshabilitada por límite de intentos al rendir la evaluación final.");
+        }
+
+        boolean coincide = getPasswordSecurityService().verificar(contraseniaDescifrada, usuario.getContrasenia());
+        if (!coincide) {
+            registrarFalloIp(clientIp);
+            boolean bloqueoVencido = usuario.getFecBloqueoHasta() != null && !usuario.getFecBloqueoHasta().after(ahora);
+            int nuevosIntentos = bloqueoVencido ? 1 : (usuario.getIntentosFallidos() + 1);
+            Date bloqueoHasta = new Date(ahora.getTime() + 30L * 60_000L);
+
+            ejecutarEnNuevaTransaccion(() -> {
+                if (usuarioRepository != null) {
+                    usuarioRepository.registrarFalloLoginAtomico(usuario.getIdUsuario(), ahora, bloqueoHasta);
+                }
+            });
+
+            if (nuevosIntentos >= 3) {
+                log.warn("[SECURITY] LOGIN_BLOCKED_429 identificador={} retryAfter=1800", identificador);
+                throw new TooManyLoginAttemptsException(
+                        "Cuenta inactiva por seguridad durante 30 minutos debido a 3 intentos fallidos.",
+                        1800L);
+            }
+            log.warn("[SECURITY] LOGIN_FAIL identificador={}", identificador);
+            throw new RuntimeException("Credenciales incorrectas.");
+        }
+
+        if (usuario.getIntentosFallidos() > 0 || usuario.getFecBloqueoHasta() != null) {
+            ejecutarEnNuevaTransaccion(() -> {
+                if (usuarioRepository != null) {
+                    usuarioRepository.limpiarIntentosFallidos(usuario.getIdUsuario());
+                }
+            });
+        }
+
+        String nombreCompleto = (persona != null)
+                ? ((persona.getNombres() != null ? persona.getNombres() : "") + " "
+                    + (persona.getApellidos() != null ? persona.getApellidos() : "")).trim()
+                : usuario.getUsername();
+        if (nombreCompleto.isEmpty()) {
+            nombreCompleto = usuario.getUsername();
+        }
+
+        String token = getJwtService().generateToken(
+                usuario.getIdUsuario(),
+                usuario.getIdPersona(),
+                usuario.getUsername(),
+                usuario.getRol(),
+                idRolEspecifico);
+
+        log.info("[SECURITY] LOGIN_OK_BCRYPT usuario={} rol={}", usuario.getUsername(), usuario.getRol());
+
+        return new LoginResponse(
+                usuario.getUsername(),
+                usuario.getRol(),
+                nombreCompleto,
+                token,
+                usuario.getIdUsuario(),
+                usuario.getIdPersona(),
+                idRolEspecifico);
+    }
+
+    private Integer resolverIdRolEspecificoYValidarActivo(Usuario usuario, String identificador) {
+        if (entityManager == null || usuario.getRol() == null) {
+            return null;
+        }
+        String rolLower = usuario.getRol().trim().toLowerCase(Locale.ROOT);
+        if ("estudiante".equals(rolLower)) {
+            TypedQuery<Estudiante> q = entityManager.createQuery(
+                    "SELECT e FROM Estudiante e WHERE e.idPersona = :idp", Estudiante.class);
+            if (q != null) {
+                q.setParameter("idp", usuario.getIdPersona());
+                List<Estudiante> list = q.getResultList();
+                if (list != null && !list.isEmpty()) {
+                    Estudiante est = list.get(0);
+                    if (est.getEstado() == 0) {
+                        log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
+                        throw new RuntimeException("Su cuenta ha sido deshabilitada por límite de intentos al rendir la evaluación final.");
+                    }
+                    return est.getIdEstudiante();
+                }
+            }
+        } else if ("docente".equals(rolLower)) {
+            TypedQuery<Docente> q = entityManager.createQuery(
+                    "SELECT d FROM Docente d WHERE d.idPersona = :idp", Docente.class);
+            if (q != null) {
+                q.setParameter("idp", usuario.getIdPersona());
+                List<Docente> list = q.getResultList();
+                if (list != null && !list.isEmpty()) {
+                    Docente doc = list.get(0);
+                    if (doc.getEstado() == 0) {
+                        log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
+                        throw new RuntimeException("Su cuenta ha sido deshabilitada. Contacte al administrador.");
+                    }
+                    return doc.getIdDocente();
+                }
+            }
+        }
+        return null;
+    }
+
+    private void migrarPasswordABcryptSinBloquear(Integer idUsuario, String hashAnterior, String contraseniaPlana) {
+        try {
+            PasswordSecurityService pwdSec = getPasswordSecurityService();
+            if (hashAnterior == null || pwdSec.esHashBcrypt(hashAnterior)) {
+                return;
+            }
+            if (contraseniaPlana == null || contraseniaPlana.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > PasswordSecurityService.MAX_BCRYPT_BYTES) {
+                return;
+            }
+            String nuevoHash = pwdSec.hashear(contraseniaPlana);
+            ejecutarEnNuevaTransaccion(() -> {
+                int updated = usuarioRepository.actualizarPasswordSiCoincide(idUsuario, hashAnterior, nuevoHash);
+                if (updated > 0) {
+                    log.info("[SECURITY] PASSWORD_MIGRATED_BCRYPT idUsuario={}", idUsuario);
+                } else {
+                    log.debug("Migración BCrypt omitida por cambio concurrente idUsuario={}", idUsuario);
+                }
+            });
+        } catch (Exception e) {
+            log.warn("No se pudo migrar contraseña a BCrypt en login para idUsuario={} (acceso permitido): {}",
+                    idUsuario, e.getMessage());
+        }
+    }
+
+    private void ejecutarEnNuevaTransaccion(Runnable accion) {
+        if (transactionManager != null) {
+            TransactionTemplate tpl = new TransactionTemplate(transactionManager);
+            tpl.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            tpl.executeWithoutResult(status -> accion.run());
+        } else {
+            accion.run();
+        }
+    }
+
+    private void verificarRateLimitIp(String clientIp) {
+        if (clientIp == null || clientIp.isBlank() || loginIpMaxAttempts <= 0) {
+            return;
+        }
+        String key = clientIp.trim();
+        Deque<Long> cola = loginFailuresByIp.get(key);
+        if (cola == null) {
+            return;
+        }
+        long ahora = System.currentTimeMillis();
+        long ventanaMs = Math.max(1, loginIpWindowMinutes) * 60_000L;
+        synchronized (cola) {
+            while (!cola.isEmpty() && (ahora - cola.peekFirst()) > ventanaMs) {
+                cola.pollFirst();
+            }
+            if (cola.size() >= loginIpMaxAttempts) {
+                long oldest = cola.peekFirst();
+                long retryAfter = Math.max(1L, (ventanaMs - (ahora - oldest) + 999L) / 1000L);
+                log.warn("[SECURITY] LOGIN_IP_RATE_LIMITED ip={} retryAfter={}", key, retryAfter);
+                throw new TooManyLoginAttemptsException(
+                        "Demasiados intentos fallidos desde esta dirección IP. Intente nuevamente más tarde.",
+                        retryAfter);
+            }
+        }
+    }
+
+    private void registrarFalloIp(String clientIp) {
+        if (clientIp == null || clientIp.isBlank() || loginIpMaxAttempts <= 0) {
+            return;
+        }
+        String key = clientIp.trim();
+        long ahora = System.currentTimeMillis();
+        long ventanaMs = Math.max(1, loginIpWindowMinutes) * 60_000L;
+        Deque<Long> cola = loginFailuresByIp.computeIfAbsent(key, k -> new ArrayDeque<>());
+        synchronized (cola) {
+            while (!cola.isEmpty() && (ahora - cola.peekFirst()) > ventanaMs) {
+                cola.pollFirst();
+            }
+            cola.addLast(ahora);
+        }
+    }
+
+    private Usuario buscarUsuarioPorIdentificadorSafe(String identificador) {
+        if (entityManager == null || identificador == null || identificador.isEmpty()) {
+            return null;
+        }
+        try {
+            return buscarUsuarioPorIdentificador(identificador);
+        } catch (Exception ignored) {
+            return null;
         }
     }
 
@@ -279,6 +559,7 @@ public class AuthService {
         Usuario usuario = request.getUsuario();
 
         String contraseniaDescifrada = rsaCryptoService.decryptPassword(usuario.getContrasenia());
+        PasswordSecurityService.validarLongitudMaximaBytes(contraseniaDescifrada);
         if (passwordRecoveryService != null && persona.getCorreoRecuperacion() != null) {
             passwordRecoveryService.validarFormatoCorreo(persona.getCorreoRecuperacion());
         }
@@ -330,10 +611,15 @@ public class AuthService {
                 throw new RuntimeException(mapearMensajeErrorBD(mensaje));
             }
 
+            Object idUsrObj = sp.getOutputParameterValue("id_usuario");
+            if (usuarioRepository != null && idUsrObj instanceof Number n) {
+                String hashBcrypt = getPasswordSecurityService().hashear(contraseniaDescifrada);
+                usuarioRepository.actualizarPassword(n.intValue(), hashBcrypt);
+            }
+
             if (passwordRecoveryService != null && persona.getCorreoRecuperacion() != null
                     && !persona.getCorreoRecuperacion().trim().isEmpty()) {
                 Integer idPersonaCreado = null;
-                Object idUsrObj = sp.getOutputParameterValue("id_usuario");
                 if (idUsrObj instanceof Number n) {
                     Usuario creado = entityManager.find(Usuario.class, n.intValue());
                     if (creado != null) {
@@ -590,7 +876,21 @@ public class AuthService {
 
         String nuevaDescifrada = rsaCryptoService.decryptPassword(dto.getNuevaContrasenia());
         String confirmarDescifrada = rsaCryptoService.decryptPassword(dto.getConfirmarContrasenia());
-        PasswordRecoveryService.validarNuevaContrasenia(nuevaDescifrada, confirmarDescifrada);
+        PasswordSecurityService.validarPoliticaYLongitud(nuevaDescifrada, confirmarDescifrada);
+
+        if (usuarioRepository != null) {
+            Usuario usuario = buscarUsuarioPorIdentificadorSafe(usernameAutenticado.trim());
+            if (usuario == null) {
+                usuario = usuarioRepository.findByUsername(usernameAutenticado.trim());
+            }
+            if (usuario == null) {
+                throw new RuntimeException("No se encontró el usuario autenticado.");
+            }
+            String hashBcrypt = getPasswordSecurityService().hashear(nuevaDescifrada);
+            usuarioRepository.actualizarPassword(usuario.getIdUsuario(), hashBcrypt);
+            log.info("[SECURITY] PASSWORD_CHANGED_AUTH_BCRYPT usuario={}", usernameAutenticado.trim());
+            return;
+        }
 
         try {
             StoredProcedureQuery sp = entityManager.createStoredProcedureQuery("dbo.SP_ActualizarPassword");
