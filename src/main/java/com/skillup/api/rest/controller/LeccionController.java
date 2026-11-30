@@ -31,8 +31,11 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.model.Leccion;
+import com.skillup.api.rest.service.DocenteOwnershipService;
 import com.skillup.api.rest.service.FileStorageService;
 import com.skillup.api.rest.service.LeccionService;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/lecciones")
@@ -48,6 +51,9 @@ public class LeccionController {
 
     @Autowired
     private FileStorageService fileStorageService;
+
+    @Autowired(required = false)
+    private DocenteOwnershipService docenteOwnershipService;
 
     @GetMapping("/seccion/{idSeccion}")
     public ResponseEntity<List<Leccion>> listarPorSeccion(@PathVariable int idSeccion) {
@@ -70,7 +76,13 @@ public class LeccionController {
     public ResponseEntity<String> insertar(
             @RequestPart("leccion") Leccion nuevaLeccion,
             @RequestPart(value = "archivos", required = false) List<MultipartFile> archivos,
-            @RequestPart(value = "subtitulos", required = false) MultipartFile subtitulos) {
+            @RequestPart(value = "subtitulos", required = false) MultipartFile subtitulos,
+            HttpServletRequest request) {
+        if (DocenteOwnershipService.esDocente(request)
+                && (docenteOwnershipService == null
+                    || !docenteOwnershipService.tieneAccesoASeccion(request, nuevaLeccion != null ? nuevaLeccion.getIdSeccion() : null))) {
+            return new ResponseEntity<>("Acceso denegado: no puedes crear lecciones en un curso de otro docente.", HttpStatus.FORBIDDEN);
+        }
         try {
             guardarArchivosFisicos(nuevaLeccion, archivos);
             procesarArchivoSubtitulos(nuevaLeccion, subtitulos);
@@ -96,7 +108,16 @@ public class LeccionController {
             @PathVariable int id,
             @RequestPart("leccion") Leccion leccionActualizada,
             @RequestPart(value = "archivos", required = false) List<MultipartFile> archivos,
-            @RequestPart(value = "subtitulos", required = false) MultipartFile subtitulos) {
+            @RequestPart(value = "subtitulos", required = false) MultipartFile subtitulos,
+            HttpServletRequest request) {
+        if (DocenteOwnershipService.esDocente(request)) {
+            boolean okLeccion = docenteOwnershipService != null && docenteOwnershipService.tieneAccesoALeccion(request, id);
+            boolean okSeccionDestino = leccionActualizada == null || leccionActualizada.getIdSeccion() <= 0
+                    || (docenteOwnershipService != null && docenteOwnershipService.tieneAccesoASeccion(request, leccionActualizada.getIdSeccion()));
+            if (!okLeccion || !okSeccionDestino) {
+                return new ResponseEntity<>("Acceso denegado: no puedes modificar lecciones de otro docente.", HttpStatus.FORBIDDEN);
+            }
+        }
         try {
             leccionActualizada.setIdLeccion(id);
             guardarArchivosFisicos(leccionActualizada, archivos);
@@ -118,7 +139,11 @@ public class LeccionController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> eliminar(@PathVariable int id) {
+    public ResponseEntity<String> eliminar(@PathVariable int id, HttpServletRequest request) {
+        if (DocenteOwnershipService.esDocente(request)
+                && (docenteOwnershipService == null || !docenteOwnershipService.tieneAccesoALeccion(request, id))) {
+            return new ResponseEntity<>("Acceso denegado: no puedes eliminar lecciones de otro docente.", HttpStatus.FORBIDDEN);
+        }
         try {
             leccionService.eliminarLeccion(id);
             return new ResponseEntity<>("Lección eliminada correctamente.", HttpStatus.OK);
@@ -173,7 +198,12 @@ public class LeccionController {
     @PutMapping(value = "/{id}/transcripcion")
     public ResponseEntity<String> actualizarTranscripcion(
             @PathVariable int id,
-            @org.springframework.web.bind.annotation.RequestBody Map<String, String> payload) {
+            @org.springframework.web.bind.annotation.RequestBody Map<String, String> payload,
+            HttpServletRequest request) {
+        if (DocenteOwnershipService.esDocente(request)
+                && (docenteOwnershipService == null || !docenteOwnershipService.tieneAccesoALeccion(request, id))) {
+            return new ResponseEntity<>("Acceso denegado: no puedes modificar la transcripción de una lección de otro docente.", HttpStatus.FORBIDDEN);
+        }
         try {
             Leccion leccion = leccionService.obtenerLeccionPorId(id);
             if (leccion == null) {

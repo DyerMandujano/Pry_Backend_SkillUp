@@ -26,8 +26,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.skillup.api.rest.config.JwtAuthFilter;
 import com.skillup.api.rest.model.Curso;
 import com.skillup.api.rest.service.CursoService;
+import com.skillup.api.rest.service.DocenteOwnershipService;
+import com.skillup.api.rest.service.JwtTokenService.JwtClaims;
 
 @ExtendWith(MockitoExtension.class)
 public class CursoControllerTest {
@@ -36,6 +39,9 @@ public class CursoControllerTest {
 
     @Mock
     private CursoService cursoService;
+
+    @Mock
+    private DocenteOwnershipService docenteOwnershipService;
 
     @InjectMocks
     private CursoController cursoController;
@@ -108,5 +114,22 @@ public class CursoControllerTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Curso eliminado correctamente")));
 
         verify(cursoService).eliminarCurso(1);
+    }
+
+    @Test
+    @DisplayName("REST-CURSO-06 [Ownership]: Bloquea con 403 cuando un docente intenta editar o eliminar curso de otro docente")
+    void testDocenteAjenoBloqueadoCon403() throws Exception {
+        JwtClaims otroDocente = new JwtClaims(2, 200, "doc20@skillup.pe", "docente", 20, 9999999999L);
+        when(docenteOwnershipService.tieneAccesoACurso(any(), eq(1))).thenReturn(false);
+
+        mockMvc.perform(put("/api/cursos/1")
+                .requestAttr(JwtAuthFilter.ATTR_JWT_CLAIMS, otroDocente)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(curso)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/cursos/1")
+                .requestAttr(JwtAuthFilter.ATTR_JWT_CLAIMS, otroDocente))
+                .andExpect(status().isForbidden());
     }
 }

@@ -58,3 +58,6 @@ application-dev.properties
 *.py
 __pycache__/
 setup_image.png
+*.p12
+*.jks
+uploads/

@@ -16,7 +16,10 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import com.skillup.api.rest.config.JwtAuthFilter;
 import com.skillup.api.rest.model.Leccion;
+import com.skillup.api.rest.service.DocenteOwnershipService;
+import com.skillup.api.rest.service.JwtTokenService.JwtClaims;
 import com.skillup.api.rest.service.LeccionService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +38,9 @@ public class LeccionControllerTest {
 
     @Mock
     private LeccionService leccionService;
+
+    @Mock
+    private DocenteOwnershipService docenteOwnershipService;
 
     @InjectMocks
     private LeccionController controller;
@@ -126,5 +132,22 @@ public class LeccionControllerTest {
 
         assertEquals("dQw4w9WgXcQ", controller.extraerVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
         assertNull(controller.extraerVideoId("https://www.youtube.com/watch?v=abc\"injected"));
+    }
+
+    @Test
+    @DisplayName("REST-LEC-06 [Ownership]: Bloquea con 403 modificar transcripción o eliminar lección de otro docente")
+    void testDocenteAjenoNoPuedeEditarTranscripcionNiEliminarLeccion() throws Exception {
+        JwtClaims otroDocente = new JwtClaims(2, 200, "doc20@skillup.pe", "docente", 20, 9999999999L);
+        when(docenteOwnershipService.tieneAccesoALeccion(any(), eq(1))).thenReturn(false);
+
+        mockMvc.perform(put("/api/lecciones/{id}/transcripcion", 1)
+                .requestAttr(JwtAuthFilter.ATTR_JWT_CLAIMS, otroDocente)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"transcripcionTexto\":\"hack\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/lecciones/{id}", 1)
+                .requestAttr(JwtAuthFilter.ATTR_JWT_CLAIMS, otroDocente))
+                .andExpect(status().isForbidden());
     }
 }

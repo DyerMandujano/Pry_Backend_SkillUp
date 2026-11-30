@@ -28,7 +28,11 @@ import com.skillup.api.rest.model.Curso;
 import com.skillup.api.rest.model.CursoMatricula;
 import com.skillup.api.rest.model.CursoNoMatricula;
 import com.skillup.api.rest.service.CursoService;
+import com.skillup.api.rest.service.DocenteOwnershipService;
 import com.skillup.api.rest.service.FileStorageService;
+import com.skillup.api.rest.service.JwtTokenService.JwtClaims;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/cursos")
@@ -40,6 +44,9 @@ public class CursoController {
 
 	  @Autowired
 	    private FileStorageService fileStorageService;
+
+	  @Autowired(required = false)
+	    private DocenteOwnershipService docenteOwnershipService;
 
 	    @GetMapping
 	    public List<Curso> listarCursos() {
@@ -57,9 +64,23 @@ public class CursoController {
 	    }
 
 	    @PostMapping
-	    public String insertarCurso(@RequestBody Curso curso) {
+	    public ResponseEntity<String> insertarCurso(@RequestBody Curso curso, HttpServletRequest request) {
+	        if (DocenteOwnershipService.esDocente(request)) {
+	            JwtClaims claims = DocenteOwnershipService.obtenerClaims(request);
+	            if (curso == null || claims == null || claims.idRolEspecifico() == null) {
+	                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+	                        .body("Acceso denegado: no puedes registrar cursos sin un perfil docente válido.");
+	            }
+	            if (curso.getIdDocente() == null) {
+	                curso.setIdDocente(claims.idRolEspecifico());
+	            } else if (docenteOwnershipService == null
+	                    || !docenteOwnershipService.tieneAccesoADocente(request, curso.getIdDocente())) {
+	                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+	                        .body("Acceso denegado: solo puedes crear cursos asignados a tu propia cuenta docente.");
+	            }
+	        }
 	        cursoService.insertarCurso(curso);
-	        return "✅ Curso registrado correctamente mediante procedimiento almacenado.";
+	        return ResponseEntity.ok("✅ Curso registrado correctamente mediante procedimiento almacenado.");
 	    }
 	    
 	    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -91,17 +112,38 @@ public class CursoController {
 	    
 	 // 🔹 Actualizar curso por ID 
 	    @PutMapping("/{id}")
-	    public String actualizarCurso(@PathVariable int id, @RequestBody Curso curso) {
+	    public ResponseEntity<String> actualizarCurso(@PathVariable int id, @RequestBody Curso curso, HttpServletRequest request) {
+	        if (DocenteOwnershipService.esDocente(request)) {
+	            JwtClaims claims = DocenteOwnershipService.obtenerClaims(request);
+	            if (docenteOwnershipService == null
+	                    || !docenteOwnershipService.tieneAccesoACurso(request, id)) {
+	                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+	                        .body("Acceso denegado: no puedes modificar un curso de otro docente.");
+	            }
+	            if (curso != null && curso.getIdDocente() != null
+	                    && !docenteOwnershipService.tieneAccesoADocente(request, curso.getIdDocente())) {
+	                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+	                        .body("Acceso denegado: no puedes reasignar el curso a otro docente.");
+	            }
+	            if (curso != null && curso.getIdDocente() == null && claims != null) {
+	                curso.setIdDocente(claims.idRolEspecifico());
+	            }
+	        }
 	        curso.setIdCurso(id); // asegurar que coincida el ID del body con el de la URL
 	        cursoService.actualizarCurso(curso);
-	        return "✅ Curso actualizado correctamente mediante procedimiento almacenado.";
+	        return ResponseEntity.ok("✅ Curso actualizado correctamente mediante procedimiento almacenado.");
 	    }
 	    
 	 // 🔹 Eliminar curso por ID (SP_DeleteCursoPorID)
 	    @DeleteMapping("/{id}")
-	    public String eliminarCurso(@PathVariable int id) {
+	    public ResponseEntity<String> eliminarCurso(@PathVariable int id, HttpServletRequest request) {
+	        if (DocenteOwnershipService.esDocente(request)
+	                && (docenteOwnershipService == null || !docenteOwnershipService.tieneAccesoACurso(request, id))) {
+	            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+	                    .body("Acceso denegado: no puedes eliminar un curso de otro docente.");
+	        }
 	        cursoService.eliminarCurso(id);
-	        return "🗑️ Curso eliminado correctamente (Estado cambiado a 0).";
+	        return ResponseEntity.ok("🗑️ Curso eliminado correctamente (Estado cambiado a 0).");
 	    }
 	    
 	 // 🔹 Listar cursos matriculados por estudiante
