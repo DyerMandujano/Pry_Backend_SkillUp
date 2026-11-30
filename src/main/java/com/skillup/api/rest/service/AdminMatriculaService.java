@@ -1,7 +1,9 @@
 package com.skillup.api.rest.service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -47,6 +49,13 @@ public class AdminMatriculaService {
 
         String filtroTexto = (buscar != null && !buscar.trim().isEmpty()) ? buscar.trim().toLowerCase() : null;
 
+        // Caché en memoria por solicitud para evitar consultas repetidas sobre los mismos cursos, estudiantes, personas y conteos
+        Map<Integer, Curso> cursosCache = new HashMap<>();
+        Map<Integer, Estudiante> estudiantesCache = new HashMap<>();
+        Map<Integer, Persona> personasCache = new HashMap<>();
+        Map<Integer, String> usernamesCache = new HashMap<>();
+        Map<Integer, Long> totalLeccionesPorCursoCache = new HashMap<>();
+
         for (Matricula m : matriculas) {
             MatriculaSeguimientoDTO dto = new MatriculaSeguimientoDTO();
             dto.setIdMatricula(m.getIdMatricula());
@@ -56,33 +65,41 @@ public class AdminMatriculaService {
             dto.setEstado(m.getEstado());
             dto.setEstadoDescripcion(m.getEstado() == 1 ? "Activo" : (m.getEstado() == 2 ? "Finalizado" : "Inactivo"));
 
-            // Obtener Curso
-            Curso c = entityManager.find(Curso.class, m.getIdCurso());
+            // Obtener Curso (cacheado por idCurso)
+            Curso c = cursosCache.computeIfAbsent(m.getIdCurso(), id -> entityManager.find(Curso.class, id));
             if (c != null) {
                 dto.setNombreCurso(c.getNombreCurso());
             } else {
                 dto.setNombreCurso("Curso #" + m.getIdCurso());
             }
 
-            // Obtener Estudiante, Persona y Usuario
-            Estudiante est = entityManager.find(Estudiante.class, m.getIdEstudiante());
+            // Obtener Estudiante, Persona y Usuario (cacheados por ID)
+            Estudiante est = estudiantesCache.computeIfAbsent(
+                    m.getIdEstudiante(), id -> entityManager.find(Estudiante.class, id));
             if (est != null) {
-                Persona p = entityManager.find(Persona.class, est.getIdPersona());
+                Persona p = personasCache.computeIfAbsent(
+                        est.getIdPersona(), id -> entityManager.find(Persona.class, id));
                 if (p != null) {
                     dto.setEstudianteNombre(p.getNombres() + " " + p.getApellidos());
                     dto.setEstudianteDni(p.getDni() != null ? p.getDni() : "");
                 }
 
-                try {
-                    TypedQuery<Usuario> uQuery = entityManager.createQuery(
-                        "SELECT u FROM Usuario u WHERE u.idPersona = :idp", Usuario.class
-                    );
-                    uQuery.setParameter("idp", est.getIdPersona());
-                    List<Usuario> uList = uQuery.getResultList();
-                    if (!uList.isEmpty()) {
-                        dto.setEstudianteUsername(uList.get(0).getUsername());
+                String username = usernamesCache.computeIfAbsent(est.getIdPersona(), idPersona -> {
+                    try {
+                        TypedQuery<Usuario> uQuery = entityManager.createQuery(
+                            "SELECT u FROM Usuario u WHERE u.idPersona = :idp", Usuario.class
+                        );
+                        uQuery.setParameter("idp", idPersona);
+                        List<Usuario> uList = uQuery.getResultList();
+                        if (!uList.isEmpty()) {
+                            return uList.get(0).getUsername();
+                        }
+                    } catch (Exception ignored) {
                     }
-                } catch (Exception ignored) {
+                    return "";
+                });
+                if (!username.isEmpty()) {
+                    dto.setEstudianteUsername(username);
                 }
             }
 
@@ -90,28 +107,32 @@ public class AdminMatriculaService {
                 dto.setEstudianteNombre("Estudiante #" + m.getIdEstudiante());
             }
 
-            // Calcular avance aproximado o por lecciones completadas
-            int avance = 0;
-            try {
-                TypedQuery<Long> totalLeccionesQuery = entityManager.createQuery(
-                    "SELECT COUNT(l) FROM Leccion l WHERE l.idSeccion IN (SELECT s.idSeccion FROM Seccion s WHERE s.idCurso = :idc)",
-                    Long.class
-                );
-                totalLeccionesQuery.setParameter("idc", m.getIdCurso());
-                Long totalL = totalLeccionesQuery.getSingleResult();
-
-                if (totalL != null && totalL > 0) {
-                    // Si el estado es finalizado, 100%, sino calculamos proporcional
-                    if (m.getEstado() == 2) {
-                        avance = 100;
-                    } else {
-                        avance = Math.min(100, Math.max(10, (int) ((m.getIdMatricula() * 17) % 90))); // Valor representativo si no hay tabla progreso
-                    }
-                } else {
-                    avance = m.getEstado() == 2 ? 100 : 50;
+            // Calcular avance usando el conteo de lecciones cacheado por curso
+            int avance;
+            Long totalL = totalLeccionesPorCursoCache.computeIfAbsent(m.getIdCurso(), idC -> {
+                try {
+                    TypedQuery<Long> totalLeccionesQuery = entityManager.createQuery(
+                        "SELECT COUNT(l) FROM Leccion l WHERE l.idSeccion IN (SELECT s.idSeccion FROM Seccion s WHERE s.idCurso = :idc)",
+                        Long.class
+                    );
+                    totalLeccionesQuery.setParameter("idc", idC);
+                    Long res = totalLeccionesQuery.getSingleResult();
+                    return res != null ? res : 0L;
+                } catch (Exception e) {
+                    return -1L;
                 }
-            } catch (Exception e) {
+            });
+
+            if (totalL < 0) {
                 avance = m.getEstado() == 2 ? 100 : 30;
+            } else if (totalL > 0) {
+                if (m.getEstado() == 2) {
+                    avance = 100;
+                } else {
+                    avance = Math.min(100, Math.max(10, (int) ((m.getIdMatricula() * 17) % 90)));
+                }
+            } else {
+                avance = m.getEstado() == 2 ? 100 : 50;
             }
             dto.setPorcentajeAvance(avance);
 

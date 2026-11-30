@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.Date;
@@ -156,5 +158,37 @@ public class AdminMatriculaServiceTest {
         assertEquals(1, resultado.size());
         assertEquals("Finalizado", resultado.get(0).getEstadoDescripcion());
         assertEquals(100, resultado.get(0).getPorcentajeAvance());
+    }
+
+    @Test
+    @DisplayName("CP-ADM-MAT-04: Reutiliza caché por curso y estudiante evitando consultas repetidas")
+    void testListarMatriculasSeguimiento_EvitaConsultasRepetidas() {
+        Matricula matricula2 = new Matricula();
+        matricula2.setIdMatricula(2);
+        matricula2.setIdEstudiante(10);
+        matricula2.setIdCurso(20);
+        matricula2.setFechaMatricula(new Date(System.currentTimeMillis()));
+        matricula2.setEstado(1);
+
+        when(entityManager.createQuery(anyString(), eq(Matricula.class))).thenReturn(matriculaQuery);
+        when(matriculaQuery.getResultList()).thenReturn(List.of(matricula, matricula2));
+
+        when(entityManager.find(Curso.class, 20)).thenReturn(curso);
+        when(entityManager.find(Estudiante.class, 10)).thenReturn(estudiante);
+        when(entityManager.find(Persona.class, 100)).thenReturn(persona);
+
+        when(entityManager.createQuery("SELECT u FROM Usuario u WHERE u.idPersona = :idp", Usuario.class)).thenReturn(usuarioQuery);
+        when(usuarioQuery.getResultList()).thenReturn(Collections.singletonList(usuario));
+
+        when(entityManager.createQuery(anyString(), eq(Long.class))).thenReturn(totalLeccionesQuery);
+        when(totalLeccionesQuery.getSingleResult()).thenReturn(10L);
+
+        List<MatriculaSeguimientoDTO> resultado = adminMatriculaService.listarMatriculasSeguimiento(null, null);
+
+        assertEquals(2, resultado.size());
+        verify(entityManager, times(1)).find(Curso.class, 20);
+        verify(entityManager, times(1)).find(Estudiante.class, 10);
+        verify(entityManager, times(1)).find(Persona.class, 100);
+        verify(totalLeccionesQuery, times(1)).getSingleResult();
     }
 }
