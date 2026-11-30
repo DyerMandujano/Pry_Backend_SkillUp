@@ -2,6 +2,8 @@ package com.skillup.api.rest.service;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -90,5 +92,41 @@ public class FileStorageServiceTest {
         Optional<ArchivoAlmacenado> result = fileStorageService.obtenerArchivo("curso.jpg");
         assertTrue(result.isPresent());
         assertEquals("image/jpeg", result.get().getContentType());
+    }
+
+    @Test
+    @DisplayName("STORAGE-06: Subir archivo con nombre existente NO sobrescribe el original sino que genera nombre único")
+    void testNoSobrescribirArchivoExistente() throws Exception {
+        ArchivoAlmacenado existente = new ArchivoAlmacenado();
+        existente.setIdArchivo(99L);
+        existente.setNombreArchivo("portada.png");
+
+        when(archivoRepository.findByNombreArchivo("portada.png")).thenReturn(Optional.of(existente));
+        when(archivoRepository.findByNombreArchivo(org.mockito.ArgumentMatchers.argThat(name -> name != null && !name.equals("portada.png"))))
+                .thenReturn(Optional.empty());
+        when(archivoRepository.save(any(ArchivoAlmacenado.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        MockMultipartFile nuevo = new MockMultipartFile("archivo", "portada.png", "image/png", new byte[] { 9, 8, 7 });
+        String nombreGuardado = fileStorageService.guardarArchivo(nuevo, "portada.png");
+
+        assertNotEquals("portada.png", nombreGuardado);
+        assertTrue(nombreGuardado.endsWith("_portada.png"));
+
+        ArgumentCaptor<ArchivoAlmacenado> captor = ArgumentCaptor.forClass(ArchivoAlmacenado.class);
+        verify(archivoRepository).save(captor.capture());
+        assertNull(captor.getValue().getIdArchivo());
+        assertEquals(nombreGuardado, captor.getValue().getNombreArchivo());
+    }
+
+    @Test
+    @DisplayName("STORAGE-07: Rechaza extensiones peligrosas o no permitidas (.html, .svg, .exe)")
+    void testRechazarExtensionesPeligrosas() {
+        MockMultipartFile htmlFile = new MockMultipartFile("archivo", "xss.html", "text/html", "<script>alert(1)</script>".getBytes());
+        MockMultipartFile svgFile = new MockMultipartFile("archivo", "vector.svg", "image/svg+xml", "<svg></svg>".getBytes());
+        MockMultipartFile exeFile = new MockMultipartFile("archivo", "payload.exe", "application/octet-stream", new byte[] { 1, 2 });
+
+        assertThrows(IllegalArgumentException.class, () -> fileStorageService.guardarArchivo(htmlFile, "xss.html"));
+        assertThrows(IllegalArgumentException.class, () -> fileStorageService.guardarArchivo(svgFile, "vector.svg"));
+        assertThrows(IllegalArgumentException.class, () -> fileStorageService.guardarArchivo(exeFile, "payload.exe"));
     }
 }

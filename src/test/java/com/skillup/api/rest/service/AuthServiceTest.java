@@ -46,6 +46,9 @@ public class AuthServiceTest {
     @Spy
     private RsaCryptoService rsaCryptoService = new RsaCryptoService();
 
+    @Spy
+    private JwtTokenService jwtTokenService = new JwtTokenService();
+
     @InjectMocks
     private AuthService authService;
 
@@ -153,7 +156,9 @@ public class AuthServiceTest {
     @Test
     @DisplayName("CP-07 [HU-22 Negativo]: Recuperación falla si las contraseñas no coinciden")
     void testRecuperarContraseniaNoCoinciden() {
+        authService.setPasswordRecoveryEnabled(true);
         RecuperarPasswordDTO dto = new RecuperarPasswordDTO("cmendoza", cifrar("123456"), cifrar("654321"));
+        dto.setCodigoSms("123456");
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> {
             authService.restablecerContrasenia(dto);
@@ -165,7 +170,9 @@ public class AuthServiceTest {
     @Test
     @DisplayName("CP-08 [HU-22 Negativo]: Recuperación falla si la contraseña tiene menos de 8 caracteres")
     void testRecuperarContraseniaExcedeLongitud() {
+        authService.setPasswordRecoveryEnabled(true);
         RecuperarPasswordDTO dto = new RecuperarPasswordDTO("cmendoza", cifrar("12345"), cifrar("12345"));
+        dto.setCodigoSms("123456");
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> {
             authService.restablecerContrasenia(dto);
@@ -177,12 +184,15 @@ public class AuthServiceTest {
     @Test
     @DisplayName("CP-08b [HU-22]: Recuperación descifra contraseña RSA-OAEP y ejecuta SP_ActualizarPassword")
     void testRecuperarContraseniaExitosa() {
+        authService.setPasswordRecoveryEnabled(true);
         RecuperarPasswordDTO dto = new RecuperarPasswordDTO("cmendoza", cifrar("NuevaClave1$"), cifrar("NuevaClave1$"));
+        dto.setCodigoSms("123456");
 
         authService.restablecerContrasenia(dto);
 
         verify(entityManager).createStoredProcedureQuery("dbo.SP_ActualizarPassword");
         verify(storedProcedureQuery).setParameter("nueva_contrasenia", "NuevaClave1$");
+        verify(storedProcedureQuery).setParameter("codigo_sms", "123456");
         verify(storedProcedureQuery).execute();
     }
 
@@ -259,6 +269,15 @@ public class AuthServiceTest {
         assertEquals(10, response.getIdUsuario());
         assertEquals(20, response.getIdPersona());
         assertEquals(5, response.getIdRolEspecifico());
+        assertNotNull(response.getToken());
+        assertEquals(3, response.getToken().split("\\.").length);
+        var claims = jwtTokenService.validateAndParse(response.getToken());
+        assertTrue(claims.isPresent());
+        assertEquals("76543210@skillup.pe", claims.get().username());
+        assertEquals("estudiante", claims.get().rol());
+        assertEquals(10, claims.get().idUsuario());
+        assertEquals(20, claims.get().idPersona());
+        assertEquals(5, claims.get().idRolEspecifico());
     }
 
     @Test
@@ -349,7 +368,7 @@ public class AuthServiceTest {
 
         assertNotNull(resp);
         assertEquals(0, resp.get("resultado"));
-        assertEquals("123456", resp.get("codigoSmsSimulado"));
+        assertFalse(resp.containsKey("codigoSmsSimulado"));
     }
 
     @Test
@@ -360,5 +379,69 @@ public class AuthServiceTest {
         });
 
         assertTrue(ex.getMessage().contains("exactamente 9 dígitos"));
+    }
+
+    @Test
+    @DisplayName("CP-17 [H03/H04]: Recuperación automática de contraseña deshabilitada por defecto")
+    void testRecuperacionDeshabilitadaPorDefecto() {
+        RuntimeException ex1 = assertThrows(RuntimeException.class, () -> {
+            authService.verificarIdentificadorDetallado("76543210");
+        });
+        assertTrue(ex1.getMessage().contains("deshabilitada"));
+
+        RecuperarPasswordDTO dto = new RecuperarPasswordDTO();
+        dto.setIdentificador("76543210");
+        dto.setNuevaContrasenia(cifrar("ClaveSegura#1"));
+        dto.setConfirmarContrasenia(cifrar("ClaveSegura#1"));
+        dto.setCodigoSms("123456");
+
+        RuntimeException ex2 = assertThrows(RuntimeException.class, () -> {
+            authService.restablecerContrasenia(dto);
+        });
+        assertTrue(ex2.getMessage().contains("deshabilitada"));
+    }
+
+    @Test
+    @DisplayName("CP-18 [H03]: Con recuperación habilitada, exige OTP de 6 dígitos obligatorio")
+    void testRecuperacionExigeOtpCuandoHabilitada() {
+        authService.setPasswordRecoveryEnabled(true);
+
+        RecuperarPasswordDTO dto = new RecuperarPasswordDTO();
+        dto.setIdentificador("76543210");
+        dto.setNuevaContrasenia(cifrar("ClaveSegura#1"));
+        dto.setConfirmarContrasenia(cifrar("ClaveSegura#1"));
+        dto.setCodigoSms(null);
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> {
+            authService.restablecerContrasenia(dto);
+        });
+        assertTrue(ex.getMessage().contains("6 dígitos es obligatorio"));
+    }
+
+    @Test
+    @DisplayName("CP-19 [H04]: Con recuperación habilitada, verificarIdentificadorDetallado nunca expone el celular completo")
+    @SuppressWarnings("unchecked")
+    void testVerificarIdentificadorNoExponeCelularPlano() {
+        authService.setPasswordRecoveryEnabled(true);
+
+        Usuario u = new Usuario();
+        u.setUsername("76543210@skillup.pe");
+        u.setIdPersona(20);
+
+        Persona p = new Persona();
+        p.setIdPersona(20);
+        p.setCelular("987654321");
+
+        TypedQuery<Usuario> typedQuery = org.mockito.Mockito.mock(TypedQuery.class);
+        when(entityManager.createQuery(anyString(), org.mockito.ArgumentMatchers.eq(Usuario.class))).thenReturn(typedQuery);
+        when(typedQuery.setParameter(anyString(), any())).thenReturn(typedQuery);
+        when(typedQuery.getResultList()).thenReturn(java.util.List.of(u));
+        when(entityManager.find(Persona.class, 20)).thenReturn(p);
+
+        java.util.Map<String, Object> resp = authService.verificarIdentificadorDetallado("76543210@skillup.pe");
+
+        assertTrue((Boolean) resp.get("tieneCelular"));
+        assertEquals("987***321", resp.get("celularEnmascarado"));
+        assertFalse(resp.containsKey("celular"));
     }
 }

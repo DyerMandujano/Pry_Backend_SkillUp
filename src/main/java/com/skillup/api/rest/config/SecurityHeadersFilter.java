@@ -18,7 +18,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * Inyecta cabeceras defensivas para garantizar HTTPS estricto y mitigar ataques de degradación.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class SecurityHeadersFilter implements Filter {
 
     @Override

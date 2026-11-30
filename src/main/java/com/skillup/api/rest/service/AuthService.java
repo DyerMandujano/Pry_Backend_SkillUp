@@ -3,6 +3,7 @@ package com.skillup.api.rest.service;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,30 @@ public class AuthService {
 
     @Autowired
     private RsaCryptoService rsaCryptoService;
+
+    @Autowired(required = false)
+    private JwtTokenService jwtTokenService;
+
+    @Value("${app.security.recovery.enabled:false}")
+    private boolean passwordRecoveryEnabled = false;
+
+    @Value("${app.security.sms.expose-simulated-code:false}")
+    private boolean exposeSimulatedSmsCode = false;
+
+    private JwtTokenService getJwtService() {
+        if (this.jwtTokenService == null) {
+            this.jwtTokenService = new JwtTokenService();
+        }
+        return this.jwtTokenService;
+    }
+
+    public void setPasswordRecoveryEnabled(boolean passwordRecoveryEnabled) {
+        this.passwordRecoveryEnabled = passwordRecoveryEnabled;
+    }
+
+    public void setExposeSimulatedSmsCode(boolean exposeSimulatedSmsCode) {
+        this.exposeSimulatedSmsCode = exposeSimulatedSmsCode;
+    }
 
     /**
      * Valida el login delegando la verificación a la Base de Datos (SP_ValidarLogin)
@@ -74,7 +99,13 @@ public class AuthService {
             String usuarioRetorno = (String) sp.getOutputParameterValue("usuario_retorno");
             Integer idRolEspecifico = (Integer) sp.getOutputParameterValue("id_rol_especifico");
 
-            String token = "TOKEN_FALSO_GENERADO_PARA_" + usuarioRetorno;
+            String token = getJwtService().generateToken(
+                idUsuario != null ? idUsuario : 0,
+                idPersona != null ? idPersona : 0,
+                usuarioRetorno,
+                rol,
+                idRolEspecifico
+            );
 
             return new LoginResponse(
                 usuarioRetorno,
@@ -333,6 +364,9 @@ public class AuthService {
      * HU-22: Obtiene los datos del usuario verificado, incluyendo si tiene celular asociado y enmascarado
      */
     public java.util.Map<String, Object> verificarIdentificadorDetallado(String identificador) {
+        if (!passwordRecoveryEnabled) {
+            throw new RuntimeException("La recuperación automática de contraseña está temporalmente deshabilitada por seguridad. Contacte al administrador.");
+        }
         if (identificador == null || identificador.trim().isEmpty()) {
             throw new RuntimeException("Ingrese un nombre de usuario o DNI válido.");
         }
@@ -386,14 +420,53 @@ public class AuthService {
             String enmascarado = limpio.substring(0, 3) + "***" + limpio.substring(6);
             resp.put("tieneCelular", true);
             resp.put("celularEnmascarado", enmascarado);
-            resp.put("celular", limpio);
         } else {
             resp.put("tieneCelular", false);
             resp.put("celularEnmascarado", null);
-            resp.put("celular", null);
         }
 
         return resp;
+    }
+
+    /**
+     * Genera código OTP para recuperación resolviendo el celular internamente sin exponerlo al cliente.
+     */
+    @Transactional
+    public java.util.Map<String, Object> generarCodigoSmsPorIdentificador(String identificador, String tipoOperacion) {
+        if (!passwordRecoveryEnabled) {
+            throw new RuntimeException("La recuperación automática de contraseña está temporalmente deshabilitada por seguridad. Contacte al administrador.");
+        }
+        if (identificador == null || identificador.trim().isEmpty()) {
+            throw new RuntimeException("Ingrese un nombre de usuario o DNI válido.");
+        }
+
+        String idLimpio = identificador.trim();
+        Persona persona = null;
+
+        TypedQuery<Usuario> queryUser = entityManager.createQuery(
+            "SELECT u FROM Usuario u WHERE LOWER(u.username) = LOWER(:username)", Usuario.class
+        );
+        queryUser.setParameter("username", idLimpio);
+        List<Usuario> usuarios = queryUser.getResultList();
+
+        if (!usuarios.isEmpty()) {
+            persona = entityManager.find(Persona.class, usuarios.get(0).getIdPersona());
+        } else {
+            TypedQuery<Persona> queryPersona = entityManager.createQuery(
+                "SELECT p FROM Persona p WHERE p.dni = :dni", Persona.class
+            );
+            queryPersona.setParameter("dni", idLimpio);
+            List<Persona> personas = queryPersona.getResultList();
+            if (!personas.isEmpty()) {
+                persona = personas.get(0);
+            }
+        }
+
+        if (persona == null || persona.getCelular() == null || persona.getCelular().trim().length() != 9) {
+            throw new RuntimeException("La cuenta no tiene un número de celular registrado.");
+        }
+
+        return generarCodigoSms(persona.getCelular().trim(), tipoOperacion, persona.getIdPersona());
     }
 
     /**
@@ -401,8 +474,14 @@ public class AuthService {
      */
     @Transactional
     public void restablecerContrasenia(RecuperarPasswordDTO dto) {
+        if (!passwordRecoveryEnabled) {
+            throw new RuntimeException("La recuperación automática de contraseña está temporalmente deshabilitada por seguridad. Contacte al administrador.");
+        }
         if (dto == null) {
             throw new RuntimeException("Los datos de restablecimiento son obligatorios.");
+        }
+        if (dto.getCodigoSms() == null || !dto.getCodigoSms().trim().matches("\\d{6}")) {
+            throw new RuntimeException("El código de verificación OTP de 6 dígitos es obligatorio.");
         }
 
         String nuevaDescifrada = rsaCryptoService.decryptPassword(dto.getNuevaContrasenia());
@@ -430,8 +509,7 @@ public class AuthService {
 
             sp.setParameter("identificador", dto.getIdentificador() != null ? dto.getIdentificador().trim() : "");
             sp.setParameter("nueva_contrasenia", nuevaDescifrada);
-            sp.setParameter("codigo_sms", (dto.getCodigoSms() != null && !dto.getCodigoSms().trim().isEmpty())
-                    ? dto.getCodigoSms().trim() : null);
+            sp.setParameter("codigo_sms", dto.getCodigoSms().trim());
             sp.execute();
 
             Integer resultado = (Integer) sp.getOutputParameterValue("resultado");
@@ -452,6 +530,10 @@ public class AuthService {
      */
     @Transactional
     public java.util.Map<String, Object> generarCodigoSms(String celular, String tipoOperacion, Integer idPersona) {
+        String tipoNorm = tipoOperacion != null ? tipoOperacion.trim().toUpperCase(Locale.ROOT) : "REGISTRO";
+        if ("RECUPERACION".equals(tipoNorm) && !passwordRecoveryEnabled) {
+            throw new RuntimeException("La recuperación automática de contraseña está temporalmente deshabilitada por seguridad. Contacte al administrador.");
+        }
         if (celular == null || celular.trim().length() != 9 || !celular.trim().startsWith("9")) {
             throw new RuntimeException("El número de celular debe tener exactamente 9 dígitos y comenzar con 9 (Perú).");
         }
@@ -466,7 +548,7 @@ public class AuthService {
             sp.registerStoredProcedureParameter("mensaje", String.class, ParameterMode.OUT);
 
             sp.setParameter("celular", celular.trim());
-            sp.setParameter("tipo_operacion", tipoOperacion != null ? tipoOperacion.trim().toUpperCase() : "REGISTRO");
+            sp.setParameter("tipo_operacion", tipoNorm);
             sp.setParameter("id_persona", idPersona);
 
             sp.execute();
@@ -482,7 +564,9 @@ public class AuthService {
             java.util.Map<String, Object> resp = new java.util.HashMap<>();
             resp.put("resultado", resultado);
             resp.put("mensaje", mensaje);
-            resp.put("codigoSmsSimulado", codigoGenerado); // Simulado en respuesta para desarrollo / pasarela
+            if (exposeSimulatedSmsCode) {
+                resp.put("codigoSmsSimulado", codigoGenerado);
+            }
             return resp;
         } catch (RuntimeException e) {
             throw e;

@@ -47,7 +47,13 @@ public class ReseniaCursoController {
     @PostMapping("/{idCurso}/resenias")
     public ResponseEntity<?> registrarResenia(
             @PathVariable("idCurso") Integer idCurso,
-            @Valid @RequestBody RegistrarReseniaRequestDTO request) {
+            @Valid @RequestBody RegistrarReseniaRequestDTO request,
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
+        if (com.skillup.api.rest.config.JwtAuthFilter.isEstudianteSinAcceso(
+                httpRequest, request != null ? request.getIdEstudiante() : null)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Acceso denegado: no puedes publicar reseñas a nombre de otro estudiante.");
+        }
         try {
             ReseniaCursoDTO nueva = reseniaCursoService.registrarResenia(idCurso, request);
             return ResponseEntity.status(HttpStatus.CREATED).body(nueva);

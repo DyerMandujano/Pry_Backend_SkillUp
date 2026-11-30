@@ -38,8 +38,14 @@ public class EvaluacionCursoController {
 	    @org.springframework.web.bind.annotation.PostMapping("/seccion/{idSeccion}/enviar")
 	    public org.springframework.http.ResponseEntity<?> enviarEvaluacion(
 	            @PathVariable int idSeccion,
-	            @org.springframework.web.bind.annotation.RequestBody com.skillup.api.rest.dtos.EvaluacionSubmitDTO submitDTO) {
+	            @org.springframework.web.bind.annotation.RequestBody com.skillup.api.rest.dtos.EvaluacionSubmitDTO submitDTO,
+	            jakarta.servlet.http.HttpServletRequest request) {
 	        try {
+	            Integer idEstudiante = submitDTO != null ? submitDTO.getIdEstudiante() : null;
+	            if (com.skillup.api.rest.config.JwtAuthFilter.isEstudianteSinAcceso(request, idEstudiante)) {
+	                return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+	                        .body("Acceso denegado: no puedes enviar evaluaciones de otro estudiante.");
+	            }
 	            com.skillup.api.rest.dtos.EvaluacionResultadoDTO resultado = evaluacionCursoService.evaluarYGuardarRespuestas(idSeccion, submitDTO);
 	            return org.springframework.http.ResponseEntity.ok(resultado);
 	        } catch (Exception e) {

@@ -32,7 +32,12 @@ public class SolicitudPagoController {
             @RequestParam("monto") BigDecimal monto,
             @RequestParam("metodoPago") String metodoPago,
             @RequestParam(value = "observacion", required = false) String observacion,
-            @RequestParam(value = "comprobante", required = false) MultipartFile comprobante) {
+            @RequestParam(value = "comprobante", required = false) MultipartFile comprobante,
+            jakarta.servlet.http.HttpServletRequest request) {
+        if (com.skillup.api.rest.config.JwtAuthFilter.isEstudianteSinAcceso(request, idEstudiante)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Acceso denegado: no puedes enviar comprobantes para otro estudiante.");
+        }
         try {
             SolicitudPago guardada = solicitudPagoService.registrarSolicitudConComprobante(
                     idEstudiante,

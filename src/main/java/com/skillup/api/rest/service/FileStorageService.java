@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +29,12 @@ import jakarta.annotation.PostConstruct;
 public class FileStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(FileStorageService.class);
+
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
+            "png", "jpg", "jpeg", "gif", "webp",
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+            "vtt", "srt", "txt"
+    );
 
     @Autowired
     private ArchivoAlmacenadoRepository archivoRepository;
@@ -60,7 +68,7 @@ public class FileStorageService {
     }
 
     /**
-     * Guarda o reemplaza un archivo en Azure SQL y devuelve el nombre sanitizado guardado.
+     * Guarda un archivo nuevo en Azure SQL validando extensión permitida y evitando sobrescrituras.
      */
     @Transactional
     public String guardarArchivo(MultipartFile archivo, String nombreDeseado) throws IOException {
@@ -73,12 +81,17 @@ public class FileStorageService {
                 : archivo.getOriginalFilename();
 
         String safeName = sanitizarNombreArchivo(baseName);
+        validarExtensionPermitida(safeName);
+
+        while (archivoRepository.findByNombreArchivo(safeName).isPresent()) {
+            String prefix = UUID.randomUUID().toString().substring(0, 8);
+            safeName = sanitizarNombreArchivo(prefix + "_" + safeName);
+        }
+
         byte[] bytes = archivo.getBytes();
         String contentType = resolverContentType(safeName, archivo.getContentType());
 
-        ArchivoAlmacenado entidad = archivoRepository.findByNombreArchivo(safeName)
-                .orElseGet(ArchivoAlmacenado::new);
-
+        ArchivoAlmacenado entidad = new ArchivoAlmacenado();
         entidad.setNombreArchivo(safeName);
         entidad.setContentType(contentType);
         entidad.setTamano((long) bytes.length);
@@ -87,6 +100,17 @@ public class FileStorageService {
 
         archivoRepository.save(entidad);
         return safeName;
+    }
+
+    private void validarExtensionPermitida(String fileName) {
+        int dotIdx = fileName != null ? fileName.lastIndexOf('.') : -1;
+        if (dotIdx <= 0 || dotIdx == fileName.length() - 1) {
+            throw new IllegalArgumentException("Tipo de archivo no permitido: falta extensión válida.");
+        }
+        String ext = fileName.substring(dotIdx + 1).toLowerCase(Locale.ROOT);
+        if (!ALLOWED_EXTENSIONS.contains(ext)) {
+            throw new IllegalArgumentException("Tipo de archivo no permitido: ." + ext);
+        }
     }
 
     @Transactional(readOnly = true)

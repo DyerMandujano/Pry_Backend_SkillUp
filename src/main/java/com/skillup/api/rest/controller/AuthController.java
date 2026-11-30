@@ -168,19 +168,14 @@ public class AuthController {
             String celular = body != null && body.get("celular") != null ? body.get("celular").toString() : null;
             String tipoOperacion = body != null && body.get("tipoOperacion") != null ? body.get("tipoOperacion").toString() : "REGISTRO";
             String identificador = body != null && body.get("identificador") != null ? body.get("identificador").toString() : null;
-            Integer idPersona = null;
 
-            // Si se proporciona un identificador (en recuperación), obtener el celular y el idPersona de la cuenta
+            // Si se proporciona un identificador (en recuperación), resolver el celular internamente sin exponerlo
             if ((celular == null || celular.trim().isEmpty()) && identificador != null && !identificador.trim().isEmpty()) {
-                java.util.Map<String, Object> detalle = authService.verificarIdentificadorDetallado(identificador);
-                celular = (String) detalle.get("celular");
-                idPersona = (Integer) detalle.get("idPersona");
-                if (celular == null) {
-                    return ResponseEntity.badRequest().body(java.util.Map.of("mensaje", "La cuenta no tiene un número de celular registrado."));
-                }
+                java.util.Map<String, Object> resp = authService.generarCodigoSmsPorIdentificador(identificador, tipoOperacion);
+                return ResponseEntity.ok(resp);
             }
 
-            java.util.Map<String, Object> resp = authService.generarCodigoSms(celular, tipoOperacion, idPersona);
+            java.util.Map<String, Object> resp = authService.generarCodigoSms(celular, tipoOperacion, null);
             return ResponseEntity.ok(resp);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(java.util.Map.of("mensaje", e.getMessage()));

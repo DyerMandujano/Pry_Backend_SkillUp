@@ -3,6 +3,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -66,12 +67,15 @@ public class CursoController {
 	            if (originalName == null || originalName.trim().isEmpty()) {
 	                originalName = "curso_" + System.currentTimeMillis() + ".jpg";
 	            }
-	            String safeName = fileStorageService.guardarArchivo(archivo, originalName);
+	            String uniqueName = UUID.randomUUID().toString().substring(0, 8) + "_" + originalName;
+	            String safeName = fileStorageService.guardarArchivo(archivo, uniqueName);
 
 	            Map<String, String> response = new HashMap<>();
 	            response.put("fileName", safeName);
 	            response.put("url", "/uploads/" + safeName);
 	            return ResponseEntity.ok(response);
+	        } catch (IllegalArgumentException e) {
+	            return ResponseEntity.badRequest().body(e.getMessage());
 	        } catch (IOException e) {
 	            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 	                    .body("Error al subir imagen: " + e.getMessage());

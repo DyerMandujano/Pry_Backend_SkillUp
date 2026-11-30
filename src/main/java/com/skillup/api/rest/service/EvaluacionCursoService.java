@@ -213,6 +213,11 @@ public class EvaluacionCursoService {
             OpcionPregunta opcionSeleccionada = null;
             if (idOpSeleccionada != null) {
                 opcionSeleccionada = opcionPreguntaRepository.findById(idOpSeleccionada).orElse(null);
+                if (opcionSeleccionada != null
+                        && (opcionSeleccionada.getPregEvaluacion() == null
+                            || opcionSeleccionada.getPregEvaluacion().getIdPregunta() != preg.getIdPregunta())) {
+                    opcionSeleccionada = null;
+                }
             }
 
             Optional<OpcionPregunta> opCorrectaOpt = opcionPreguntaRepository.findCorrectaByPregunta(preg.getIdPregunta());

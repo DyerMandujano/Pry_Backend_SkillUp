@@ -41,7 +41,14 @@ public class CertificadoController {
 
    
     @PostMapping("/generar")
-    public ResponseEntity<?> generarOObtenerCertificado(@RequestParam int idEstudiante, @RequestParam int idCurso) {
+    public ResponseEntity<?> generarOObtenerCertificado(
+            @RequestParam int idEstudiante,
+            @RequestParam int idCurso,
+            jakarta.servlet.http.HttpServletRequest request) {
+        if (com.skillup.api.rest.config.JwtAuthFilter.isEstudianteSinAcceso(request, idEstudiante)) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                    .body("Acceso denegado: no puedes generar certificados para otro estudiante.");
+        }
         
         // Validar que el estudiante haya contestado todas las preguntas correctamente
         if (!evaluacionCursoService.haAprobadoEvaluacion(idEstudiante, idCurso)) {
