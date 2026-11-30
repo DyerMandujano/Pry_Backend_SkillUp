@@ -23,6 +23,7 @@ import com.skillup.api.rest.dtos.LoginResponse;
 import com.skillup.api.rest.dtos.RegistroRequest;
 import com.skillup.api.rest.dtos.RecuperarPasswordDTO;
 import com.skillup.api.rest.exception.TooManyLoginAttemptsException;
+import com.skillup.api.rest.model.CorreoRecuperacion;
 import com.skillup.api.rest.model.Docente;
 import com.skillup.api.rest.model.Estudiante;
 import com.skillup.api.rest.model.Persona;
@@ -146,7 +147,12 @@ public class AuthService {
             sp.registerStoredProcedureParameter("id_rol_especifico", Integer.class, ParameterMode.OUT);
             sp.registerStoredProcedureParameter("mensaje", String.class, ParameterMode.OUT);
 
-            sp.setParameter("identificador", identificador);
+            String identificadorParaSp = (usuarioExistente != null && usuarioExistente.getUsername() != null
+                    && !usuarioExistente.getUsername().isBlank())
+                    ? usuarioExistente.getUsername()
+                    : identificador;
+
+            sp.setParameter("identificador", identificadorParaSp);
             sp.setParameter("contrasenia", contraseniaDescifrada);
             sp.execute();
 
@@ -518,6 +524,31 @@ public class AuthService {
                     }
                 }
             }
+        }
+
+        try {
+            TypedQuery<CorreoRecuperacion> queryCorreo = entityManager.createQuery(
+                "SELECT cr FROM CorreoRecuperacion cr WHERE LOWER(cr.correo) = LOWER(:correo)", CorreoRecuperacion.class
+            );
+            if (queryCorreo != null) {
+                queryCorreo.setParameter("correo", identificador);
+                List<CorreoRecuperacion> correos = queryCorreo.getResultList();
+                if (correos != null && !correos.isEmpty()) {
+                    int idPersona = correos.get(0).getIdPersona();
+                    TypedQuery<Usuario> queryUserByCorreo = entityManager.createQuery(
+                        "SELECT u FROM Usuario u WHERE u.idPersona = :idPersona", Usuario.class
+                    );
+                    if (queryUserByCorreo != null) {
+                        queryUserByCorreo.setParameter("idPersona", idPersona);
+                        List<Usuario> userList = queryUserByCorreo.getResultList();
+                        if (userList != null && !userList.isEmpty()) {
+                            return userList.get(0);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Si la tabla correo_recuperacion no existe o no está disponible, se omite este fallback
         }
         return null;
     }
