@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.skillup.api.rest.dtos.UsuarioAdminDTO;
+import com.skillup.api.rest.model.Estudiante;
 import com.skillup.api.rest.model.Persona;
 import com.skillup.api.rest.model.Usuario;
 import com.skillup.api.rest.repository.UsuarioRepository;
@@ -106,5 +109,16 @@ public class AdminUsuarioServiceTest {
         });
 
         org.junit.jupiter.api.Assertions.assertTrue(ex.getMessage().contains("no puede ser desactivada"));
+    }
+
+    @Test
+    @DisplayName("HU18-H20: Error al actualizar rol específico propaga excepción para rollback transaccional")
+    void testErrorEnEntidadRolPropagaExcepcion() {
+        when(usuarioRepository.findById(200)).thenReturn(Optional.of(usuarioPrueba));
+        when(entityManager.find(Persona.class, 100)).thenReturn(personaPrueba);
+        when(entityManager.createQuery(anyString(), eq(Estudiante.class)))
+                .thenThrow(new RuntimeException("DB fail"));
+
+        assertThrows(RuntimeException.class, () -> adminUsuarioService.cambiarEstadoUsuario(200, 0));
     }
 }

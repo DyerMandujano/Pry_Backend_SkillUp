@@ -1,6 +1,9 @@
 package com.skillup.api.rest.controller;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.service.DocenteDashboardService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -12,6 +15,8 @@ import java.util.Map;
 @RequestMapping("/api/docente-dashboard")
 public class DocenteDashboardController {
 
+    private static final Logger log = LoggerFactory.getLogger(DocenteDashboardController.class);
+
     @Autowired
     private DocenteDashboardService docenteDashboardService;
 
@@ -21,7 +26,8 @@ public class DocenteDashboardController {
             List<Map<String, Object>> result = docenteDashboardService.getCertificadosPorCurso(idDocente);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.warn("Error en dashboard certificados-por-curso idDocente={}: {}", idDocente, e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al consultar métricas de certificados."));
         }
     }
 
@@ -31,7 +37,8 @@ public class DocenteDashboardController {
             List<Map<String, Object>> result = docenteDashboardService.getRankingCursos(idDocente);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.warn("Error en dashboard ranking-cursos idDocente={}: {}", idDocente, e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al consultar el ranking de cursos."));
         }
     }
 
@@ -41,7 +48,8 @@ public class DocenteDashboardController {
             List<Map<String, Object>> result = docenteDashboardService.getTendenciaCertificados(idDocente);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.warn("Error en dashboard tendencia-certificados idDocente={}: {}", idDocente, e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al consultar la tendencia de certificados."));
         }
     }
 
@@ -51,7 +59,8 @@ public class DocenteDashboardController {
             List<Map<String, Object>> result = docenteDashboardService.getTendenciaMatriculas(idDocente);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.warn("Error en dashboard tendencia-matriculas idDocente={}: {}", idDocente, e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al consultar la tendencia de matrículas."));
         }
     }
 
@@ -61,7 +70,8 @@ public class DocenteDashboardController {
             List<Map<String, Object>> result = docenteDashboardService.getEstudiantesPorCurso(idDocente);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.warn("Error en dashboard estudiantes-por-curso idDocente={}: {}", idDocente, e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al consultar estudiantes por curso."));
         }
     }
 }

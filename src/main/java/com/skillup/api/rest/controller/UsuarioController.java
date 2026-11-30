@@ -2,6 +2,8 @@ package com.skillup.api.rest.controller;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,12 +13,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.model.Persona;
 import com.skillup.api.rest.service.UsuarioService;
 
 @RestController
 @RequestMapping("/api/usuarios") // URL base: http://localhost:8080/api/usuarios
 public class UsuarioController {
+
+    private static final Logger log = LoggerFactory.getLogger(UsuarioController.class);
 
     @Autowired
     private UsuarioService usuarioService;
@@ -29,7 +34,8 @@ public class UsuarioController {
             Persona persona = usuarioService.obtenerPerfil(idPersona);
             return ResponseEntity.ok(persona);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.warn("Error al obtener perfil idPersona={}: {}", idPersona, e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo obtener el perfil del usuario."));
         }
     }
 
@@ -41,7 +47,8 @@ public class UsuarioController {
             usuarioService.actualizarPerfil(idPersona, persona);
             return ResponseEntity.ok().body("Perfil actualizado correctamente");
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.warn("Error al actualizar perfil idPersona={}: {}", idPersona, e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo actualizar el perfil."));
         }
     }
     

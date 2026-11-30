@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +24,8 @@ import com.skillup.api.rest.service.CertificadoService;
 @RestController
 @RequestMapping("/api/certificados")
 public class CertificadoController {
+
+    private static final Logger log = LoggerFactory.getLogger(CertificadoController.class);
 
     
     @Autowired
@@ -75,6 +79,8 @@ public class CertificadoController {
         nuevoCertificado.setMensaje("Por completar exitosamente el curso de Especialización Técnica.");
 
         Certificado certificadoGuardado = certificadoRepository.save(nuevoCertificado);
+        log.info("[SECURITY] CERTIFICADO_EMITIDO idEstudiante={} idCurso={} codigo={}",
+                idEstudiante, idCurso, certificadoGuardado.getCodigoCertificado());
 
         return ResponseEntity.ok(certificadoGuardado);
     }

@@ -3,6 +3,8 @@ package com.skillup.api.rest.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,8 @@ import jakarta.persistence.TypedQuery;
 
 @Service
 public class AdminUsuarioService {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminUsuarioService.class);
 
     @Autowired
     private UsuarioRepository usuarioRepository;
@@ -93,6 +97,10 @@ public class AdminUsuarioService {
 
     @Transactional
     public UsuarioAdminDTO cambiarEstadoUsuario(int idUsuario, int nuevoEstado) {
+        if (nuevoEstado != 0 && nuevoEstado != 1) {
+            throw new RuntimeException("Estado inválido. Solo se permite 0 (inactivo) o 1 (activo).");
+        }
+
         Usuario usuario = usuarioRepository.findById(idUsuario)
             .orElseThrow(() -> new RuntimeException("No se encontró el usuario con ID: " + idUsuario));
 
@@ -106,31 +114,39 @@ public class AdminUsuarioService {
             entityManager.merge(persona);
         }
 
-        // Si es estudiante o docente, actualizamos su estado también
-        try {
-            if ("docente".equalsIgnoreCase(usuario.getRol())) {
-                TypedQuery<Docente> dq = entityManager.createQuery(
-                    "SELECT d FROM Docente d WHERE d.idPersona = :idp", Docente.class
-                );
+        // Si es estudiante o docente, actualizamos su estado también sin silenciar excepciones (H20)
+        if ("docente".equalsIgnoreCase(usuario.getRol())) {
+            TypedQuery<Docente> dq = entityManager.createQuery(
+                "SELECT d FROM Docente d WHERE d.idPersona = :idp", Docente.class
+            );
+            if (dq != null) {
                 dq.setParameter("idp", usuario.getIdPersona());
                 List<Docente> docList = dq.getResultList();
-                for (Docente d : docList) {
-                    d.setEstado(nuevoEstado);
-                    entityManager.merge(d);
-                }
-            } else if ("estudiante".equalsIgnoreCase(usuario.getRol())) {
-                TypedQuery<Estudiante> eq = entityManager.createQuery(
-                    "SELECT e FROM Estudiante e WHERE e.idPersona = :idp", Estudiante.class
-                );
-                eq.setParameter("idp", usuario.getIdPersona());
-                List<Estudiante> estList = eq.getResultList();
-                for (Estudiante e : estList) {
-                    e.setEstado(nuevoEstado);
-                    entityManager.merge(e);
+                if (docList != null) {
+                    for (Docente d : docList) {
+                        d.setEstado(nuevoEstado);
+                        entityManager.merge(d);
+                    }
                 }
             }
-        } catch (Exception ignored) {
+        } else if ("estudiante".equalsIgnoreCase(usuario.getRol())) {
+            TypedQuery<Estudiante> eq = entityManager.createQuery(
+                "SELECT e FROM Estudiante e WHERE e.idPersona = :idp", Estudiante.class
+            );
+            if (eq != null) {
+                eq.setParameter("idp", usuario.getIdPersona());
+                List<Estudiante> estList = eq.getResultList();
+                if (estList != null) {
+                    for (Estudiante e : estList) {
+                        e.setEstado(nuevoEstado);
+                        entityManager.merge(e);
+                    }
+                }
+            }
         }
+
+        log.info("[SECURITY] USUARIO_ESTADO_CAMBIADO idUsuario={} rol={} nuevoEstado={}",
+                usuario.getIdUsuario(), usuario.getRol(), nuevoEstado);
 
         UsuarioAdminDTO dto = new UsuarioAdminDTO();
         dto.setIdUsuario(usuario.getIdUsuario());

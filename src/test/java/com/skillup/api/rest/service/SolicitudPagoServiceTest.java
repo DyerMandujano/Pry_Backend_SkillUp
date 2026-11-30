@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -190,5 +191,54 @@ public class SolicitudPagoServiceTest {
         assertEquals(1, lista.size());
         assertEquals("OP-998877", lista.get(0).getNumOperacion());
         verify(solicitudPagoRepository).findByEstadoOrderByFechaSubidaDesc("Pendiente");
+    }
+
+    @Test
+    @DisplayName("CP-PAGO-09 [H06]: No permite aprobar ni rechazar solicitudes ya procesadas")
+    void testNoPermiteReprocesarSolicitudNoPendiente() {
+        solicitudPendiente.setEstado("Aprobado");
+        when(solicitudPagoRepository.findById(1)).thenReturn(Optional.of(solicitudPendiente));
+
+        assertThrows(RuntimeException.class, () -> solicitudPagoService.aprobarSolicitud(1));
+        assertThrows(RuntimeException.class, () -> solicitudPagoService.rechazarSolicitud(1, "Motivo"));
+    }
+
+    @Test
+    @DisplayName("CP-PAGO-10 [H06]: Rechaza número de operación duplicado en solicitud activa")
+    void testRechazaOperacionDuplicada() {
+        when(solicitudPagoRepository.existsByMetodoPagoIgnoreCaseAndNumOperacionIgnoreCaseAndEstadoNot(
+                "Yape", "OP-998877", "Rechazado")).thenReturn(true);
+
+        assertThrows(RuntimeException.class, () -> solicitudPagoService.registrarSolicitud(solicitudPendiente));
+        assertThrows(RuntimeException.class, () -> solicitudPagoService.registrarSolicitudConComprobante(
+                10, "OP-998877", new BigDecimal("50.00"), "Yape", "Obs", null));
+    }
+
+    @Test
+    @DisplayName("CP-PAGO-11 [H06]: registrarSolicitud rechaza monto <= 0 y fuerza idSolicitud = 0")
+    void testRegistrarSolicitud_MontoPositivoYResetId() {
+        solicitudPendiente.setMonto(BigDecimal.ZERO);
+        assertThrows(RuntimeException.class, () -> solicitudPagoService.registrarSolicitud(solicitudPendiente));
+
+        solicitudPendiente.setMonto(new BigDecimal("50.00"));
+        solicitudPendiente.setIdSolicitud(999);
+        when(solicitudPagoRepository.save(any(SolicitudPago.class))).thenAnswer(i -> i.getArgument(0));
+
+        SolicitudPago guardada = solicitudPagoService.registrarSolicitud(solicitudPendiente);
+        assertEquals(0, guardada.getIdSolicitud());
+        assertEquals("Pendiente", guardada.getEstado());
+    }
+
+    @Test
+    @DisplayName("CP-PAGO-12 [H20]: Error al reactivar estudiante propaga excepción para rollback transaccional")
+    void testAprobarSolicitud_PropagaExcepcionParaRollback() {
+        when(solicitudPagoRepository.findById(1)).thenReturn(Optional.of(solicitudPendiente));
+        Estudiante estudiante = new Estudiante();
+        estudiante.setIdEstudiante(10);
+        estudiante.setIdPersona(5);
+        when(entityManager.find(Estudiante.class, 10)).thenReturn(estudiante);
+        doThrow(new RuntimeException("Error BD")).when(entityManager).merge(any());
+
+        assertThrows(RuntimeException.class, () -> solicitudPagoService.aprobarSolicitud(1));
     }
 }

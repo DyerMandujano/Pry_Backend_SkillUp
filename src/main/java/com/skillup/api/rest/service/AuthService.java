@@ -2,10 +2,14 @@ package com.skillup.api.rest.service;
 
 import java.util.List;
 import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.skillup.api.rest.config.ErrorSanitizer;
 
 import com.skillup.api.rest.dtos.LoginRequest;
 import com.skillup.api.rest.dtos.LoginResponse;
@@ -23,6 +27,8 @@ import jakarta.persistence.TypedQuery;
 
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -107,6 +113,8 @@ public class AuthService {
                 idRolEspecifico
             );
 
+            log.info("[SECURITY] LOGIN_OK usuario={} rol={}", usuarioRetorno, rol);
+
             return new LoginResponse(
                 usuarioRetorno,
                 rol,
@@ -119,7 +127,9 @@ public class AuthService {
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Error durante la autenticación: " + e.getMessage());
+            log.error("Error inesperado durante validación de login para usuario={}: {}",
+                    loginRequest.getUsername(), e.getMessage());
+            throw new RuntimeException("Error interno durante la autenticación.");
         }
     }
 
@@ -129,6 +139,7 @@ public class AuthService {
      */
     private void lanzarExcepcionPorFalloLogin(String identificador, String mensajeError) {
         if (esCuentaDeshabilitadaPorEvaluacion(mensajeError)) {
+            log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
             throw new RuntimeException(mensajeError);
         }
 
@@ -140,9 +151,11 @@ public class AuthService {
             String mensajeBloqueo = bloqueoPorMensaje
                     ? mensajeError
                     : "Cuenta bloqueada por varios intentos, inténtelo nuevamente en 30 min.";
+            log.warn("[SECURITY] LOGIN_BLOCKED_429 identificador={} retryAfter={}", identificador, retryAfter);
             throw new TooManyLoginAttemptsException(mensajeBloqueo, retryAfter);
         }
 
+        log.warn("[SECURITY] LOGIN_FAIL identificador={}", identificador);
         throw new RuntimeException(mensajeError);
     }
 
@@ -407,8 +420,12 @@ public class AuthService {
         }
 
         if (usuario == null) {
+            log.warn("[SECURITY] RECOVERY_VERIFICAR_NOT_FOUND identificador={}", idLimpio);
             throw new RuntimeException("No se encontró ninguna cuenta asociada al usuario o DNI ingresado.");
         }
+
+        log.info("[SECURITY] RECOVERY_VERIFICAR identificador={} tieneCelular={}",
+                idLimpio, persona != null && persona.getCelular() != null && persona.getCelular().trim().length() == 9);
 
         java.util.Map<String, Object> resp = new java.util.HashMap<>();
         resp.put("username", usuario.getUsername());
@@ -518,6 +535,8 @@ public class AuthService {
             if (resultado == null || resultado != 0) {
                 throw new RuntimeException(mapearMensajeErrorBD(mensaje));
             }
+            log.info("[SECURITY] RECOVERY_PASSWORD_RESET identificador={}",
+                    dto.getIdentificador() != null ? dto.getIdentificador().trim() : "");
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
@@ -571,7 +590,8 @@ public class AuthService {
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Error al generar código SMS: " + e.getMessage());
+            log.error("Error al generar código SMS para tipoOperacion={}: {}", tipoNorm, e.getMessage());
+            throw new RuntimeException("Error al generar código de verificación SMS.");
         }
     }
 
@@ -617,7 +637,8 @@ public class AuthService {
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Error al validar código SMS: " + e.getMessage());
+            log.error("Error al validar código SMS: {}", e.getMessage());
+            throw new RuntimeException("Error al validar código de verificación SMS.");
         }
     }
 
@@ -662,6 +683,13 @@ public class AuthService {
         if (error.contains("UQ_Usuario_Usuario")) {
             return "El nombre de usuario institucional ya se encuentra registrado.";
         }
-        return error;
+        String sanitizado = ErrorSanitizer.sanitizarTexto(
+                error,
+                "No se pudo completar la operación en la base de datos. Verifique los datos ingresados."
+        );
+        if (!sanitizado.equals(error.trim())) {
+            log.warn("Mensaje de BD sanitizado antes de exponer al cliente: {}", error);
+        }
+        return sanitizado;
     }
 }

@@ -129,4 +129,23 @@ public class FileStorageServiceTest {
         assertThrows(IllegalArgumentException.class, () -> fileStorageService.guardarArchivo(svgFile, "vector.svg"));
         assertThrows(IllegalArgumentException.class, () -> fileStorageService.guardarArchivo(exeFile, "payload.exe"));
     }
+
+    @Test
+    @DisplayName("STORAGE-08 [H08]: Colisión de nombre en comprobante conserva el prefijo pago_")
+    void testColisionComprobanteConservaPrefijoPago() throws Exception {
+        ArchivoAlmacenado existente = new ArchivoAlmacenado();
+        existente.setNombreArchivo("pago_123_voucher.png");
+
+        when(archivoRepository.findByNombreArchivo("pago_123_voucher.png")).thenReturn(Optional.of(existente));
+        when(archivoRepository.findByNombreArchivo(org.mockito.ArgumentMatchers.argThat(
+                name -> name != null && !name.equals("pago_123_voucher.png"))))
+                .thenReturn(Optional.empty());
+        when(archivoRepository.save(any(ArchivoAlmacenado.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        MockMultipartFile nuevo = new MockMultipartFile("archivo", "voucher.png", "image/png", new byte[] { 1, 2 });
+        String nombreGuardado = fileStorageService.guardarArchivo(nuevo, "pago_123_voucher.png");
+
+        assertTrue(nombreGuardado.startsWith("pago_"));
+        assertNotEquals("pago_123_voucher.png", nombreGuardado);
+    }
 }

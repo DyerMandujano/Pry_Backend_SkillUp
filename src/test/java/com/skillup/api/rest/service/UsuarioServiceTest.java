@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -136,5 +137,25 @@ public class UsuarioServiceTest {
         assertNotNull(resultado);
         assertEquals(1, resultado.size());
         assertEquals("Carlos", resultado.get(0).getNombres());
+    }
+
+    @Test
+    @DisplayName("CP-USUARIO-06 [H10]: Editar perfil preserva estado inactivo (0) aunque cliente envíe estado=1")
+    void testActualizarPerfil_PreservaEstadoInactivo() {
+        Persona personaDeshabilitada = new Persona();
+        personaDeshabilitada.setIdPersona(10);
+        personaDeshabilitada.setDni("87654321");
+        personaDeshabilitada.setEstado(0);
+
+        persona.setEstado(1); // Intento del cliente de reactivarse
+
+        when(personaRepository.findById(10)).thenReturn(Optional.of(personaDeshabilitada));
+        when(entityManager.createStoredProcedureQuery("dbo.SP_UpdatePersonaPorID"))
+                .thenReturn(storedProcedureQuery);
+
+        usuarioService.actualizarPerfil(10, persona);
+
+        verify(storedProcedureQuery).setParameter("estado", 0);
+        verify(storedProcedureQuery).execute();
     }
 }

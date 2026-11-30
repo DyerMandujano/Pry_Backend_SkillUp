@@ -3,6 +3,8 @@ package com.skillup.api.rest.controller;
 import java.math.BigDecimal;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
+
 import com.skillup.api.rest.dtos.SolicitudPagoResponseDTO;
 import com.skillup.api.rest.model.SolicitudPago;
 import com.skillup.api.rest.service.SolicitudPagoService;
@@ -21,6 +25,8 @@ import com.skillup.api.rest.service.SolicitudPagoService;
 @RestController
 @RequestMapping("/api/solicitudes-pago")
 public class SolicitudPagoController {
+
+    private static final Logger log = LoggerFactory.getLogger(SolicitudPagoController.class);
 
     @Autowired
     private SolicitudPagoService solicitudPagoService;
@@ -48,7 +54,7 @@ public class SolicitudPagoController {
                     comprobante);
             return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo registrar la solicitud de pago."));
         }
     }
 
@@ -58,7 +64,8 @@ public class SolicitudPagoController {
             List<SolicitudPagoResponseDTO> lista = solicitudPagoService.listarSolicitudesPorEstudiante(idEstudiante);
             return ResponseEntity.ok(lista);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Error al consultar solicitudes: " + e.getMessage());
+            log.warn("Error al consultar solicitudes para idEstudiante={}: {}", idEstudiante, e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al consultar las solicitudes de pago."));
         }
     }
 }

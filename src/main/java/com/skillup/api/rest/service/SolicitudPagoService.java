@@ -5,7 +5,10 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +32,8 @@ import jakarta.persistence.TypedQuery;
 
 @Service
 public class SolicitudPagoService {
+
+    private static final Logger log = LoggerFactory.getLogger(SolicitudPagoService.class);
 
     @Autowired
     private SolicitudPagoRepository solicitudPagoRepository;
@@ -115,7 +120,8 @@ public class SolicitudPagoService {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("No se pudo completar el enriquecimiento de solicitud id={}: {}", sp.getIdSolicitud(), e.getMessage());
         }
         return dto;
     }
@@ -125,41 +131,43 @@ public class SolicitudPagoService {
         SolicitudPago solicitud = solicitudPagoRepository.findById(idSolicitud)
             .orElseThrow(() -> new RuntimeException("No se encontró la solicitud de pago con ID: " + idSolicitud));
 
+        if (!"Pendiente".equalsIgnoreCase(solicitud.getEstado())) {
+            throw new RuntimeException("Solo se pueden aprobar solicitudes en estado Pendiente.");
+        }
+
         solicitud.setEstado("Aprobado");
         solicitud.setFechaRevision(new Date());
         solicitudPagoRepository.save(solicitud);
 
-        // 1. Reactivar la cuenta del estudiante (estado = 1) y persona (estado = 1)
-        try {
-            Estudiante est = entityManager.find(Estudiante.class, solicitud.getIdEstudiante());
-            if (est != null) {
-                est.setEstado(1);
-                entityManager.merge(est);
+        // 1. Reactivar la cuenta del estudiante (estado = 1) y persona (estado = 1) sin silenciar errores (rollback atómico)
+        Estudiante est = entityManager.find(Estudiante.class, solicitud.getIdEstudiante());
+        if (est != null) {
+            est.setEstado(1);
+            entityManager.merge(est);
 
-                Persona persona = entityManager.find(Persona.class, est.getIdPersona());
-                if (persona != null) {
-                    persona.setEstado(1);
-                    entityManager.merge(persona);
-                }
-
-                // 2. Desbloquear usuario si estaba bloqueado
-                usuarioRepository.findByIdPersona(est.getIdPersona()).ifPresent(u -> {
-                    u.setIntentosFallidos(0);
-                    u.setFecBloqueoHasta(null);
-                    usuarioRepository.save(u);
-                });
-
-                // 3. Restablecer los intentos de evaluación en Matricula (Intentos_Examen = 2)
-                List<Matricula> matriculas = matriculaRepository.findByIdEstudiante(solicitud.getIdEstudiante());
-                for (Matricula m : matriculas) {
-                    m.setIntentosExamen(2);
-                    matriculaRepository.save(m);
-                }
+            Persona persona = entityManager.find(Persona.class, est.getIdPersona());
+            if (persona != null) {
+                persona.setEstado(1);
+                entityManager.merge(persona);
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+
+            // 2. Desbloquear usuario si estaba bloqueado
+            usuarioRepository.findByIdPersona(est.getIdPersona()).ifPresent(u -> {
+                u.setIntentosFallidos(0);
+                u.setFecBloqueoHasta(null);
+                usuarioRepository.save(u);
+            });
+
+            // 3. Restablecer los intentos de evaluación en Matricula (Intentos_Examen = 2)
+            List<Matricula> matriculas = matriculaRepository.findByIdEstudiante(solicitud.getIdEstudiante());
+            for (Matricula m : matriculas) {
+                m.setIntentosExamen(2);
+                matriculaRepository.save(m);
+            }
         }
 
+        log.info("[SECURITY] PAGO_APROBADO idSolicitud={} idEstudiante={} numOperacion={}",
+                solicitud.getIdSolicitud(), solicitud.getIdEstudiante(), solicitud.getNumOperacion());
         return solicitud;
     }
 
@@ -172,22 +180,37 @@ public class SolicitudPagoService {
         SolicitudPago solicitud = solicitudPagoRepository.findById(idSolicitud)
             .orElseThrow(() -> new RuntimeException("No se encontró la solicitud de pago con ID: " + idSolicitud));
 
+        if (!"Pendiente".equalsIgnoreCase(solicitud.getEstado())) {
+            throw new RuntimeException("Solo se pueden rechazar solicitudes en estado Pendiente.");
+        }
+
         solicitud.setEstado("Rechazado");
         solicitud.setObservacion(observacion.trim());
         solicitud.setFechaRevision(new Date());
 
-        return solicitudPagoRepository.save(solicitud);
+        SolicitudPago rechazada = solicitudPagoRepository.save(solicitud);
+        log.info("[SECURITY] PAGO_RECHAZADO idSolicitud={} idEstudiante={}",
+                rechazada.getIdSolicitud(), rechazada.getIdEstudiante());
+        return rechazada;
     }
 
     @Transactional
     public SolicitudPago registrarSolicitud(SolicitudPago solicitud) {
+        if (solicitud == null) {
+            throw new RuntimeException("Los datos de la solicitud son obligatorios");
+        }
         if (solicitud.getNumOperacion() == null || solicitud.getNumOperacion().trim().isEmpty()) {
             throw new RuntimeException("El número de operación es obligatorio");
         }
-        if (solicitud.getMonto() == null) {
-            throw new RuntimeException("El monto es obligatorio");
+        if (solicitud.getMonto() == null || solicitud.getMonto().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("El monto debe ser mayor a 0");
         }
 
+        validarOperacionNoDuplicada(solicitud.getMetodoPago(), solicitud.getNumOperacion());
+
+        solicitud.setIdSolicitud(0);
+        solicitud.setNumOperacion(solicitud.getNumOperacion().trim());
+        solicitud.setFechaRevision(null);
         solicitud.setFechaSubida(new Date());
         solicitud.setEstado("Pendiente");
         return solicitudPagoRepository.save(solicitud);
@@ -212,6 +235,8 @@ public class SolicitudPagoService {
             throw new RuntimeException("El método de pago es obligatorio");
         }
 
+        validarOperacionNoDuplicada(metodoPago, numOperacion);
+
         SolicitudPago sp = new SolicitudPago();
         sp.setIdEstudiante(idEstudiante);
         sp.setNumOperacion(numOperacion.trim());
@@ -225,15 +250,31 @@ public class SolicitudPagoService {
             String original = comprobante.getOriginalFilename() != null
                     ? comprobante.getOriginalFilename()
                     : "comprobante.png";
-            String nombreDeseado = "pago_" + System.currentTimeMillis() + "_" + original;
+            String uniqueSuffix = UUID.randomUUID().toString().substring(0, 8);
+            String nombreDeseado = "pago_" + System.currentTimeMillis() + "_" + uniqueSuffix + "_" + original;
             try {
                 String safeName = fileStorageService.guardarArchivo(comprobante, nombreDeseado);
                 sp.setImagenComprobante("uploads/" + safeName);
             } catch (IOException e) {
-                throw new RuntimeException("Error al guardar el comprobante de pago: " + e.getMessage());
+                log.error("Error al almacenar comprobante para idEstudiante={}: {}", idEstudiante, e.getMessage());
+                throw new RuntimeException("Error al guardar el comprobante de pago.");
             }
         }
 
         return solicitudPagoRepository.save(sp);
+    }
+
+    private void validarOperacionNoDuplicada(String metodoPago, String numOperacion) {
+        String op = numOperacion.trim();
+        boolean existe;
+        if (metodoPago != null && !metodoPago.trim().isEmpty()) {
+            existe = solicitudPagoRepository.existsByMetodoPagoIgnoreCaseAndNumOperacionIgnoreCaseAndEstadoNot(
+                    metodoPago.trim(), op, "Rechazado");
+        } else {
+            existe = solicitudPagoRepository.existsByNumOperacionIgnoreCaseAndEstadoNot(op, "Rechazado");
+        }
+        if (existe) {
+            throw new RuntimeException("Este número de operación ya fue registrado en otra solicitud.");
+        }
     }
 }

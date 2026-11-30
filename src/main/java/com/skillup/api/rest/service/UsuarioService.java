@@ -6,9 +6,12 @@ import java.time.ZoneId;
 import java.util.Date;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.model.Persona;
 import com.skillup.api.rest.repository.PersonaRepository;
 
@@ -18,6 +21,9 @@ import jakarta.persistence.StoredProcedureQuery;
 
 @Service
 public class UsuarioService {
+
+    private static final Logger log = LoggerFactory.getLogger(UsuarioService.class);
+
     //TODO RELACIONADO CON PERSONA USUARIO
     @Autowired
     private PersonaRepository personaRepository;
@@ -49,7 +55,8 @@ public class UsuarioService {
             // 4. Devolver el primer resultado de la lista
             return results.get(0);
         } catch (Exception e) {
-            throw new RuntimeException("Error al buscar perfil. Verifique la conexión a la DB. Mensaje: " + e.getMessage());
+            log.warn("Error al consultar perfil para idPersona={}: {}", idPersona, e.getMessage());
+            throw new RuntimeException(ErrorSanitizer.sanitizar(e, "Error al buscar el perfil del usuario."));
         }
     }
 
@@ -71,15 +78,14 @@ public class UsuarioService {
             }
         }
 
+        Persona actual = personaRepository.findById(idPersona).orElse(null);
+
         String dni = (datosNuevos.getDni() != null && !datosNuevos.getDni().trim().isEmpty())
                 ? datosNuevos.getDni().trim()
                 : null;
 
-        if (dni == null) {
-            Persona actual = personaRepository.findById(idPersona).orElse(null);
-            if (actual != null && actual.getDni() != null) {
-                dni = actual.getDni().trim();
-            }
+        if (dni == null && actual != null && actual.getDni() != null) {
+            dni = actual.getDni().trim();
         }
 
         if (dni == null || dni.isEmpty()) {
@@ -96,7 +102,8 @@ public class UsuarioService {
         query.registerStoredProcedureParameter("estado", Integer.class, jakarta.persistence.ParameterMode.IN);
         query.registerStoredProcedureParameter("dni", String.class, jakarta.persistence.ParameterMode.IN);
 
-        int estadoFinal = datosNuevos.getEstado() > 0 ? datosNuevos.getEstado() : 1;
+        // H10: Preservar siempre el estado persistido en BD e ignorar el enviado por el cliente
+        int estadoFinal = (actual != null) ? actual.getEstado() : 1;
 
         // 4. Asigna los valores
         query.setParameter("id", idPersona); 
@@ -122,7 +129,8 @@ public class UsuarioService {
             if (err.contains("CK_Persona_NoVacio")) {
                 throw new RuntimeException("Los nombres y apellidos son obligatorios y no pueden estar vacíos.");
             }
-            throw new RuntimeException("Error al actualizar perfil: " + e.getMessage());
+            log.error("Error al actualizar perfil para idPersona={}: {}", idPersona, err);
+            throw new RuntimeException(ErrorSanitizer.sanitizar(e, "No se pudo actualizar el perfil. Verifique los datos ingresados."));
         }
     }
     

@@ -2,6 +2,8 @@ package com.skillup.api.rest.controller;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.skillup.api.rest.config.ErrorSanitizer;
 
 import com.skillup.api.rest.dtos.MatriculaSeguimientoDTO;
 import com.skillup.api.rest.dtos.RechazoPagoRequestDTO;
@@ -31,6 +35,8 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminController.class);
 
     @Autowired
     private SolicitudPagoService solicitudPagoService;
@@ -55,7 +61,8 @@ public class AdminController {
             List<SolicitudPagoResponseDTO> lista = solicitudPagoService.listarSolicitudes(estado);
             return ResponseEntity.ok(lista);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Error al listar solicitudes: " + e.getMessage());
+            log.warn("Error al listar solicitudes: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al listar solicitudes."));
         }
     }
 
@@ -65,7 +72,7 @@ public class AdminController {
             SolicitudPago aprobada = solicitudPagoService.aprobarSolicitud(idSolicitud);
             return ResponseEntity.ok(aprobada);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo aprobar la solicitud."));
         }
     }
 
@@ -80,7 +87,7 @@ public class AdminController {
             SolicitudPago rechazada = solicitudPagoService.rechazarSolicitud(idSolicitud, request.getObservacion());
             return ResponseEntity.ok(rechazada);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo rechazar la solicitud."));
         }
     }
 
@@ -90,7 +97,7 @@ public class AdminController {
             SolicitudPago nueva = solicitudPagoService.registrarSolicitud(solicitud);
             return ResponseEntity.status(HttpStatus.CREATED).body(nueva);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo registrar la solicitud."));
         }
     }
 
@@ -106,7 +113,8 @@ public class AdminController {
             List<UsuarioAdminDTO> usuarios = adminUsuarioService.listarUsuarios(rol, buscar);
             return ResponseEntity.ok(usuarios);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Error al listar usuarios: " + e.getMessage());
+            log.warn("Error al listar usuarios: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al listar usuarios."));
         }
     }
 
@@ -118,7 +126,7 @@ public class AdminController {
             UsuarioAdminDTO actualizado = adminUsuarioService.cambiarEstadoUsuario(idUsuario, nuevoEstado);
             return ResponseEntity.ok(actualizado);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo actualizar el estado del usuario."));
         }
     }
 
@@ -141,7 +149,7 @@ public class AdminController {
             authService.registrarAdmin(request, rolEjecutor);
             return ResponseEntity.ok().body("Usuario Administrador creado exitosamente");
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo crear el usuario administrador."));
         }
     }
 
@@ -157,7 +165,8 @@ public class AdminController {
             List<MatriculaSeguimientoDTO> lista = adminMatriculaService.listarMatriculasSeguimiento(idCurso, buscar);
             return ResponseEntity.ok(lista);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Error al consultar matrículas: " + e.getMessage());
+            log.warn("Error al consultar matrículas: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al consultar matrículas."));
         }
     }
 
@@ -169,7 +178,8 @@ public class AdminController {
             List<MatriculaSeguimientoDTO> lista = adminMatriculaService.listarMatriculasSeguimiento(idCurso, buscar);
             return ResponseEntity.ok(lista);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Error al exportar matrículas: " + e.getMessage());
+            log.warn("Error al exportar matrículas: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al exportar matrículas."));
         }
     }
 }

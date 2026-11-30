@@ -3,6 +3,7 @@ package com.skillup.api.rest.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -242,5 +243,43 @@ public class EvaluacionCursoServiceTest {
         assertEquals(0, resultado.getIntentosRestantes());
         assertEquals(0, personaPrueba.getEstado());
         assertEquals(0, estudiantePrueba.getEstado());
+    }
+
+    @Test
+    @DisplayName("CP-EVAL-06 [H05]: Al fallar primer intento, oculta idOpCorrecta mientras queden intentos")
+    void testEvaluarRespuestas_OcultaClaveCorrectaSiQuedanIntentos() {
+        matriculaPrueba.setIntentosExamen(2);
+
+        when(seccionRepository.findById(10)).thenReturn(Optional.of(seccionPrueba));
+        when(estudianteRepository.findById(50)).thenReturn(Optional.of(estudiantePrueba));
+        when(personaRepository.findById(100)).thenReturn(Optional.of(personaPrueba));
+        when(matriculaRepository.findFirstByIdEstudianteAndIdCurso(50, 1)).thenReturn(Optional.of(matriculaPrueba));
+        when(preguntaEvaluacionRepository.findBySeccion(10)).thenReturn(Collections.singletonList(pregunta1));
+        when(respuestaEstudianteRepository.findRespuestasByEstudianteYSeccion(50, 10)).thenReturn(Collections.emptyList());
+        when(opcionPreguntaRepository.findById(102)).thenReturn(Optional.of(opcionIncorrecta));
+        when(opcionPreguntaRepository.findCorrectaByPregunta(1)).thenReturn(Optional.of(opcionCorrecta));
+
+        EvaluacionSubmitDTO submitDTO = new EvaluacionSubmitDTO();
+        submitDTO.setIdEstudiante(50);
+        EvaluacionSubmitDTO.RespuestaItemDTO item = new EvaluacionSubmitDTO.RespuestaItemDTO();
+        item.setIdPregunta(1);
+        item.setIdOpPregunta(102);
+        submitDTO.setRespuestas(Collections.singletonList(item));
+
+        EvaluacionResultadoDTO resultado = evaluacionCursoService.evaluarYGuardarRespuestas(10, submitDTO);
+
+        assertFalse(resultado.isAprobado());
+        assertFalse(resultado.isCuentaDeshabilitada());
+        assertEquals(1, resultado.getIntentosRestantes());
+        assertEquals(1, resultado.getDetalles().size());
+        assertNull(resultado.getDetalles().get(0).getIdOpCorrecta());
+    }
+
+    @Test
+    @DisplayName("CP-EVAL-07 [H05]: Curso sin preguntas no permite aprobar evaluación ni certificar")
+    void testHaAprobadoEvaluacion_SinPreguntasRetornaFalse() {
+        when(preguntaEvaluacionRepository.findByCurso(1)).thenReturn(Collections.emptyList());
+
+        assertFalse(evaluacionCursoService.haAprobadoEvaluacion(50, 1));
     }
 }

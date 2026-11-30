@@ -2,6 +2,8 @@ package com.skillup.api.rest.controller;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.dtos.RegistrarReseniaRequestDTO;
 import com.skillup.api.rest.dtos.ReseniaCursoDTO;
 import com.skillup.api.rest.service.ReseniaCursoService;
@@ -21,6 +24,8 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/cursos")
 public class ReseniaCursoController {
+
+    private static final Logger log = LoggerFactory.getLogger(ReseniaCursoController.class);
 
     @Autowired
     private ReseniaCursoService reseniaCursoService;
@@ -34,10 +39,11 @@ public class ReseniaCursoController {
             List<ReseniaCursoDTO> lista = reseniaCursoService.listarReseniasPorCurso(idCurso);
             return ResponseEntity.ok(lista);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudieron obtener las reseñas."));
         } catch (Exception e) {
+            log.error("Error al obtener reseñas idCurso={}: {}", idCurso, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Error al obtener las reseñas: " + e.getMessage());
+                    .body("Error interno al obtener las reseñas.");
         }
     }
 
@@ -58,10 +64,11 @@ public class ReseniaCursoController {
             ReseniaCursoDTO nueva = reseniaCursoService.registrarResenia(idCurso, request);
             return ResponseEntity.status(HttpStatus.CREATED).body(nueva);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo publicar la reseña."));
         } catch (Exception e) {
+            log.error("Error al publicar reseña idCurso={}: {}", idCurso, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Error al publicar la reseña: " + e.getMessage());
+                    .body("Error interno al publicar la reseña.");
         }
     }
 }

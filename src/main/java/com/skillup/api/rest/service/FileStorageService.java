@@ -91,7 +91,11 @@ public class FileStorageService {
 
         while (archivoRepository.findByNombreArchivo(safeName).isPresent()) {
             String prefix = UUID.randomUUID().toString().substring(0, 8);
-            safeName = sanitizarNombreArchivo(prefix + "_" + safeName);
+            if (safeName.toLowerCase(Locale.ROOT).startsWith("pago_")) {
+                safeName = sanitizarNombreArchivo("pago_" + prefix + "_" + safeName.substring(5));
+            } else {
+                safeName = sanitizarNombreArchivo(prefix + "_" + safeName);
+            }
         }
 
         byte[] bytes = archivo.getBytes();

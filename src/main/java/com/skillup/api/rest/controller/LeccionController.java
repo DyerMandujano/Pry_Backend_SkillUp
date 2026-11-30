@@ -1,8 +1,19 @@
 package com.skillup.api.rest.controller;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -17,6 +28,8 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.model.Leccion;
 import com.skillup.api.rest.service.FileStorageService;
 import com.skillup.api.rest.service.LeccionService;
@@ -24,6 +37,11 @@ import com.skillup.api.rest.service.LeccionService;
 @RestController
 @RequestMapping("/api/lecciones")
 public class LeccionController {
+
+    private static final Logger log = LoggerFactory.getLogger(LeccionController.class);
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final Pattern PAT_YOUTUBE_VIDEO_ID =
+            Pattern.compile("(?:youtu\\.be/|watch\\?v=|embed/)([A-Za-z0-9_-]{11})(?:[&#?/]|$)");
 
     @Autowired
     private LeccionService leccionService;
@@ -64,15 +82,18 @@ public class LeccionController {
             }
             leccionService.insertarLeccion(nuevaLeccion);
             return new ResponseEntity<>("Lección creada correctamente.", HttpStatus.CREATED);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(ErrorSanitizer.sanitizar(e, "Archivo o datos inválidos."), HttpStatus.BAD_REQUEST);
         } catch (Exception e) {
-            return new ResponseEntity<>("Error al crear la lección: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            log.error("Error al crear la lección: {}", e.getMessage());
+            return new ResponseEntity<>(ErrorSanitizer.sanitizar(e, "Error interno al crear la lección."), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     // 🔹 MODIFICADO: Ahora recibe FormData
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<String> actualizar(
-            @PathVariable int id, 
+            @PathVariable int id,
             @RequestPart("leccion") Leccion leccionActualizada,
             @RequestPart(value = "archivos", required = false) List<MultipartFile> archivos,
             @RequestPart(value = "subtitulos", required = false) MultipartFile subtitulos) {
@@ -88,8 +109,11 @@ public class LeccionController {
             }
             leccionService.actualizarLeccion(leccionActualizada);
             return new ResponseEntity<>("Lección actualizada correctamente.", HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(ErrorSanitizer.sanitizar(e, "Archivo o datos inválidos."), HttpStatus.BAD_REQUEST);
         } catch (Exception e) {
-            return new ResponseEntity<>("Error al actualizar la lección: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            log.error("Error al actualizar la lección id={}: {}", id, e.getMessage());
+            return new ResponseEntity<>(ErrorSanitizer.sanitizar(e, "Error interno al actualizar la lección."), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -99,11 +123,12 @@ public class LeccionController {
             leccionService.eliminarLeccion(id);
             return new ResponseEntity<>("Lección eliminada correctamente.", HttpStatus.OK);
         } catch (Exception e) {
-            return new ResponseEntity<>("Error al eliminar la lección: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            log.error("Error al eliminar la lección id={}: {}", id, e.getMessage());
+            return new ResponseEntity<>(ErrorSanitizer.sanitizar(e, "Error interno al eliminar la lección."), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
-        // 🛠️ FUNCIÓN UTILITARIA: Persiste los archivos en Azure SQL y asigna la URL (Refactorizado: máx. anidamiento <= 2)
+    // 🛠️ FUNCIÓN UTILITARIA: Persiste los archivos en Azure SQL y asigna la URL (Refactorizado: máx. anidamiento <= 2)
     private void guardarArchivosFisicos(Leccion leccion, List<MultipartFile> archivos) {
         // Cláusula de guarda para evitar anidamiento innecesario (Nivel 1)
         if (archivos == null || archivos.isEmpty() || leccion.getMateriales() == null) {
@@ -140,14 +165,15 @@ public class LeccionController {
                 mat.setNombreArchivo(file.getOriginalFilename());
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Error al almacenar material adjunto {}: {}", file.getOriginalFilename(), e.getMessage());
+            throw new RuntimeException("Error al almacenar el archivo adjunto de la lección.");
         }
     }
 
     @PutMapping(value = "/{id}/transcripcion")
     public ResponseEntity<String> actualizarTranscripcion(
             @PathVariable int id,
-            @org.springframework.web.bind.annotation.RequestBody java.util.Map<String, String> payload) {
+            @org.springframework.web.bind.annotation.RequestBody Map<String, String> payload) {
         try {
             Leccion leccion = leccionService.obtenerLeccionPorId(id);
             if (leccion == null) {
@@ -158,7 +184,8 @@ public class LeccionController {
             leccionService.actualizarLeccion(leccion);
             return new ResponseEntity<>("Transcripción actualizada correctamente.", HttpStatus.OK);
         } catch (Exception e) {
-            return new ResponseEntity<>("Error al actualizar transcripción: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            log.error("Error al actualizar transcripción de lección id={}: {}", id, e.getMessage());
+            return new ResponseEntity<>(ErrorSanitizer.sanitizar(e, "Error interno al actualizar la transcripción."), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -176,11 +203,11 @@ public class LeccionController {
                 String contenido = new String(subtitulos.getBytes(), java.nio.charset.StandardCharsets.UTF_8);
                 leccion.setTranscripcionTexto(contenido);
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (IOException e) {
+            log.error("Error al almacenar archivo de subtítulos {}: {}", subtitulos.getOriginalFilename(), e.getMessage());
+            throw new RuntimeException("Error al almacenar el archivo de subtítulos de la lección.");
         }
     }
-
 
     @GetMapping("/transcripcion-youtube")
     public ResponseEntity<String> obtenerTranscripcionPorUrl(@org.springframework.web.bind.annotation.RequestParam("url") String urlVideo) {
@@ -195,38 +222,66 @@ public class LeccionController {
     public String obtenerTranscripcionRealYouTube(String urlVideo) {
         try {
             String videoId = extraerVideoId(urlVideo);
-            if (videoId == null) return null;
+            if (videoId == null) {
+                return null;
+            }
 
-            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
-            String payload = "{\"context\":{\"client\":{\"clientName\":\"ANDROID\",\"clientVersion\":\"20.10.38\"}},\"videoId\":\"" + videoId + "\"}";
-
-            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create("https://www.youtube.com/youtubei/v1/player?prettyPrint=false"))
-                    .header("Content-Type", "application/json")
-                    .header("User-Agent", "com.google.android.youtube/20.10.38 (Linux; U; Android 14)")
-                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(payload))
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(5))
+                    .followRedirects(HttpClient.Redirect.NEVER)
                     .build();
 
-            java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) return null;
+            String payload = OBJECT_MAPPER.writeValueAsString(Map.of(
+                    "context", Map.of("client", Map.of(
+                            "clientName", "ANDROID",
+                            "clientVersion", "20.10.38"
+                    )),
+                    "videoId", videoId
+            ));
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://www.youtube.com/youtubei/v1/player?prettyPrint=false"))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", "com.google.android.youtube/20.10.38 (Linux; U; Android 14)")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return null;
+            }
 
             String body = response.body();
             int idx = body.indexOf("\"baseUrl\":\"");
-            if (idx == -1) return null;
+            if (idx == -1) {
+                return null;
+            }
             int endIdx = body.indexOf("\"", idx + 11);
+            if (endIdx == -1) {
+                return null;
+            }
             String baseUrl = body.substring(idx + 11, endIdx).replace("\\u0026", "&");
+            if (!esUrlYouTubePermitida(baseUrl)) {
+                log.warn("[SECURITY] SSRF_BLOCKED_YOUTUBE_URL url rechazada en transcripción");
+                return null;
+            }
 
-            java.net.http.HttpRequest xmlReq = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create(baseUrl))
+            HttpRequest xmlReq = HttpRequest.newBuilder()
+                    .uri(URI.create(baseUrl))
+                    .timeout(Duration.ofSeconds(8))
                     .header("User-Agent", "Mozilla/5.0")
                     .GET()
                     .build();
 
-            java.net.http.HttpResponse<String> xmlRes = client.send(xmlReq, java.net.http.HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> xmlRes = client.send(xmlReq, HttpResponse.BodyHandlers.ofString());
+            if (xmlRes.statusCode() != 200) {
+                return null;
+            }
             String xml = xmlRes.body();
 
-            java.util.regex.Pattern p = java.util.regex.Pattern.compile("<text start=\"([^\"]*)\" dur=\"([^\"]*)\">([^<]*)</text>");
-            java.util.regex.Matcher m = p.matcher(xml);
+            Pattern p = Pattern.compile("<text start=\"([^\"]*)\" dur=\"([^\"]*)\">([^<]*)</text>");
+            Matcher m = p.matcher(xml);
 
             StringBuilder sb = new StringBuilder();
             while (m.find()) {
@@ -240,14 +295,43 @@ public class LeccionController {
             }
             return sb.length() > 0 ? sb.toString() : null;
         } catch (Exception e) {
+            log.warn("No se pudo obtener transcripción automática de YouTube: {}", e.getMessage());
             return null;
         }
     }
 
-    private String extraerVideoId(String url) {
+    boolean esUrlYouTubePermitida(String rawUrl) {
+        if (rawUrl == null || rawUrl.isBlank()) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(rawUrl.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme())) {
+                return false;
+            }
+            if (uri.getUserInfo() != null) {
+                return false;
+            }
+            int port = uri.getPort();
+            if (port != -1 && port != 443) {
+                return false;
+            }
+            String host = uri.getHost();
+            if (host == null) {
+                return false;
+            }
+            String lowerHost = host.toLowerCase(Locale.ROOT);
+            return lowerHost.equals("youtube.com")
+                    || lowerHost.endsWith(".youtube.com")
+                    || lowerHost.endsWith(".googlevideo.com");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    String extraerVideoId(String url) {
         if (url == null) return null;
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("(?:youtu\\.be/|watch\\?v=|embed/)([^#&?]{11})");
-        java.util.regex.Matcher m = p.matcher(url);
+        Matcher m = PAT_YOUTUBE_VIDEO_ID.matcher(url);
         return m.find() ? m.group(1) : null;
     }
 

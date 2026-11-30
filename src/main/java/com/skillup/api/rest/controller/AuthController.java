@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
 // 2. Importaciones de tus DTOs
 import com.skillup.api.rest.dtos.LoginRequest;
 import com.skillup.api.rest.dtos.LoginResponse;
@@ -71,12 +72,12 @@ public class AuthController {
 
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                                  .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
-                                 .body(e.getMessage());
+                                 .body(ErrorSanitizer.sanitizar(e, "Cuenta bloqueada temporalmente por exceso de intentos."));
 
         } catch (RuntimeException e) {
 
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                                 .body(e.getMessage());
+                                 .body(ErrorSanitizer.sanitizar(e, "Credenciales incorrectas."));
         }
     }
 
@@ -97,7 +98,7 @@ public class AuthController {
             
         } catch (RuntimeException e) {
 
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo completar el registro."));
         }
     }
 
@@ -118,7 +119,7 @@ public class AuthController {
             authService.registrarAdmin(request, rolEjecutor);
             return ResponseEntity.ok().body("Administrador registrado exitosamente");
         } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErrorSanitizer.sanitizar(e, "Acceso denegado."));
         }
     }
 
@@ -135,7 +136,7 @@ public class AuthController {
             return ResponseEntity.ok(detalle);
         } catch (RuntimeException e) {
             java.util.Map<String, String> err = new java.util.HashMap<>();
-            err.put("mensaje", e.getMessage());
+            err.put("mensaje", ErrorSanitizer.sanitizar(e, "No se pudo verificar el identificador."));
             return ResponseEntity.badRequest().body(err);
         }
     }
@@ -153,7 +154,7 @@ public class AuthController {
             return ResponseEntity.ok(resp);
         } catch (RuntimeException e) {
             java.util.Map<String, String> err = new java.util.HashMap<>();
-            err.put("mensaje", e.getMessage());
+            err.put("mensaje", ErrorSanitizer.sanitizar(e, "No se pudo restablecer la contraseña."));
             return ResponseEntity.badRequest().body(err);
         }
     }
@@ -178,7 +179,7 @@ public class AuthController {
             java.util.Map<String, Object> resp = authService.generarCodigoSms(celular, tipoOperacion, null);
             return ResponseEntity.ok(resp);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(java.util.Map.of("mensaje", e.getMessage()));
+            return ResponseEntity.badRequest().body(java.util.Map.of("mensaje", ErrorSanitizer.sanitizar(e, "No se pudo generar el código SMS.")));
         }
     }
 
@@ -196,7 +197,7 @@ public class AuthController {
             java.util.Map<String, Object> resp = authService.validarCodigoSms(celular, codigoIngresado, tipoOperacion);
             return ResponseEntity.ok(resp);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(java.util.Map.of("mensaje", e.getMessage()));
+            return ResponseEntity.badRequest().body(java.util.Map.of("mensaje", ErrorSanitizer.sanitizar(e, "No se pudo validar el código SMS.")));
         }
     }
 }

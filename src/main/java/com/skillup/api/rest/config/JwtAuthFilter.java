@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -31,7 +33,11 @@ import jakarta.servlet.http.HttpServletResponse;
 @Order(Ordered.HIGHEST_PRECEDENCE + 2)
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthFilter.class);
+
     public static final String ATTR_JWT_CLAIMS = "jwtClaims";
+
+    private static final Pattern PAT_UPLOAD_PAGO = Pattern.compile("^/uploads/(?:[a-f0-9]{8}_)?pago_.+", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern PAT_CURSOS_ID = Pattern.compile("^/api/cursos/(\\d+)$");
     private static final Pattern PAT_CURSOS_RESENIAS = Pattern.compile("^/api/cursos/(\\d+)/resenias$");
@@ -76,13 +82,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String method = request.getMethod() != null ? request.getMethod().toUpperCase(Locale.ROOT) : "GET";
         String path = extractNormalizedPath(request);
 
-        if ("OPTIONS".equals(method) || isNonApiPath(path) || isPublicApiRoute(method, path)) {
+        if ("OPTIONS".equals(method) || isUnprotectedNonApiPath(path) || isPublicApiRoute(method, path)) {
             filterChain.doFilter(request, response);
             return;
         }
 
         String authHeader = request.getHeader("Authorization");
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            log.warn("[SECURITY] AUTH_401 reason=missing_token method={} path={} ip={}",
+                    method, path, resolveClientIp(request));
             writeJsonError(response, HttpStatus.UNAUTHORIZED,
                     "No autenticado o sesión expirada. Inicie sesión nuevamente.");
             return;
@@ -91,6 +99,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String token = authHeader.substring(7).trim();
         Optional<JwtClaims> claimsOpt = jwtTokenService.validateAndParse(token);
         if (claimsOpt.isEmpty()) {
+            log.warn("[SECURITY] AUTH_401 reason=invalid_token method={} path={} ip={}",
+                    method, path, resolveClientIp(request));
             writeJsonError(response, HttpStatus.UNAUTHORIZED,
                     "No autenticado o sesión expirada. Inicie sesión nuevamente.");
             return;
@@ -100,12 +110,26 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         request.setAttribute(ATTR_JWT_CLAIMS, claims);
 
         if (!hasPermission(method, path, request, claims)) {
+            log.warn("[SECURITY] RBAC_403 method={} path={} usuario={} rol={} ip={}",
+                    method, path, claims.username(), claims.rol(), resolveClientIp(request));
             writeJsonError(response, HttpStatus.FORBIDDEN,
                     "Acceso denegado: no cuenta con permisos suficientes.");
             return;
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private String resolveClientIp(HttpServletRequest request) {
+        if (request == null) {
+            return "unknown";
+        }
+        String xff = request.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.trim().isEmpty()) {
+            int comma = xff.indexOf(',');
+            return (comma > 0 ? xff.substring(0, comma) : xff).trim();
+        }
+        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
     }
 
     private String extractNormalizedPath(HttpServletRequest request) {
@@ -123,7 +147,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return uri;
     }
 
-    private boolean isNonApiPath(String path) {
+    private boolean isUnprotectedNonApiPath(String path) {
+        if (PAT_UPLOAD_PAGO.matcher(path).matches()) {
+            return false;
+        }
         return !path.equals("/api") && !path.startsWith("/api/");
     }
 
@@ -160,6 +187,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         boolean isAdmin = "admin".equals(rol);
         boolean isDocente = "docente".equals(rol);
         boolean isEstudiante = "estudiante".equals(rol);
+
+        // 0. COMPROBANTES PRIVADOS (/uploads/pago_*)
+        if ("GET".equals(method) && PAT_UPLOAD_PAGO.matcher(path).matches()) {
+            // El ownership específico por idEstudiante se valida en FileUploadController
+            return isAdmin || isEstudiante;
+        }
 
         // 1. RUTAS EXCLUSIVAS DE ADMIN
         if (path.equals("/api/admin") || path.startsWith("/api/admin/")) {
@@ -199,6 +232,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return isDocente || isAdmin;
         }
         if ("PUT".equals(method) && PAT_LECCIONES_TRANSCRIPCION.matcher(path).matches()) {
+            return isDocente || isAdmin;
+        }
+        if ("GET".equals(method) && path.equals("/api/lecciones/transcripcion-youtube")) {
             return isDocente || isAdmin;
         }
         Matcher mDashboard = PAT_DOCENTE_DASHBOARD.matcher(path);

@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
+
 import com.skillup.api.rest.model.Curso;
 import com.skillup.api.rest.model.CursoMatricula;
 import com.skillup.api.rest.model.CursoNoMatricula;
@@ -29,6 +33,8 @@ import com.skillup.api.rest.service.FileStorageService;
 @RestController
 @RequestMapping("/api/cursos")
 public class CursoController {
+
+	private static final Logger log = LoggerFactory.getLogger(CursoController.class);
 	  @Autowired
 	    private CursoService cursoService;
 
@@ -75,10 +81,11 @@ public class CursoController {
 	            response.put("url", "/uploads/" + safeName);
 	            return ResponseEntity.ok(response);
 	        } catch (IllegalArgumentException e) {
-	            return ResponseEntity.badRequest().body(e.getMessage());
+	            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Archivo no válido."));
 	        } catch (IOException e) {
+	            log.error("Error de almacenamiento al subir imagen de curso: {}", e.getMessage());
 	            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                    .body("Error al subir imagen: " + e.getMessage());
+	                    .body("Error interno al subir la imagen del curso.");
 	        }
 	    }
 	    

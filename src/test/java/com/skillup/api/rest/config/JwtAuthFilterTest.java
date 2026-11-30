@@ -147,4 +147,61 @@ public class JwtAuthFilterTest {
         assertEquals(200, ownCertRes.getStatus());
         assertTrue(ownCertChain.getRequest() != null);
     }
+
+    @Test
+    @DisplayName("RBAC-05 [H08]: Protege /uploads/pago_* con JWT (401 anónimo, 403 docente) dejando portadas públicas")
+    void testPaymentVoucherUploadProtection() throws Exception {
+        // Sin token -> 401
+        MockHttpServletRequest reqAnon = new MockHttpServletRequest("GET", "/uploads/pago_123_voucher.png");
+        MockHttpServletResponse resAnon = new MockHttpServletResponse();
+        filter.doFilter(reqAnon, resAnon, new MockFilterChain());
+        assertEquals(401, resAnon.getStatus());
+
+        // Docente -> 403
+        String docJwt = jwtTokenService.generateToken(2, 20, "doc@skillup.pe", "docente", 30);
+        MockHttpServletRequest reqDoc = new MockHttpServletRequest("GET", "/uploads/pago_123_voucher.png");
+        reqDoc.addHeader("Authorization", "Bearer " + docJwt);
+        MockHttpServletResponse resDoc = new MockHttpServletResponse();
+        filter.doFilter(reqDoc, resDoc, new MockFilterChain());
+        assertEquals(403, resDoc.getStatus());
+
+        // Estudiante y Admin pasan el filtro (el ownership específico lo valida FileUploadController)
+        String studentJwt = jwtTokenService.generateToken(1, 10, "est@skillup.pe", "estudiante", 50);
+        MockHttpServletRequest reqEst = new MockHttpServletRequest("GET", "/uploads/pago_123_voucher.png");
+        reqEst.addHeader("Authorization", "Bearer " + studentJwt);
+        MockHttpServletResponse resEst = new MockHttpServletResponse();
+        MockFilterChain chainEst = new MockFilterChain();
+        filter.doFilter(reqEst, resEst, chainEst);
+        assertEquals(200, resEst.getStatus());
+        assertNotNull(chainEst.getRequest());
+
+        String adminJwt = jwtTokenService.generateToken(3, 30, "admin@skillup.edu.pe", "admin", null);
+        MockHttpServletRequest reqAdmin = new MockHttpServletRequest("GET", "/uploads/pago_123_voucher.png");
+        reqAdmin.addHeader("Authorization", "Bearer " + adminJwt);
+        MockHttpServletResponse resAdmin = new MockHttpServletResponse();
+        MockFilterChain chainAdmin = new MockFilterChain();
+        filter.doFilter(reqAdmin, resAdmin, chainAdmin);
+        assertEquals(200, resAdmin.getStatus());
+        assertNotNull(chainAdmin.getRequest());
+    }
+
+    @Test
+    @DisplayName("RBAC-06 [H21]: /api/lecciones/transcripcion-youtube restringido a docente y admin")
+    void testYoutubeTranscriptEndpointRestricted() throws Exception {
+        String studentJwt = jwtTokenService.generateToken(1, 10, "est@skillup.pe", "estudiante", 50);
+        MockHttpServletRequest reqEst = new MockHttpServletRequest("GET", "/api/lecciones/transcripcion-youtube");
+        reqEst.addHeader("Authorization", "Bearer " + studentJwt);
+        MockHttpServletResponse resEst = new MockHttpServletResponse();
+        filter.doFilter(reqEst, resEst, new MockFilterChain());
+        assertEquals(403, resEst.getStatus());
+
+        String docJwt = jwtTokenService.generateToken(2, 20, "doc@skillup.pe", "docente", 30);
+        MockHttpServletRequest reqDoc = new MockHttpServletRequest("GET", "/api/lecciones/transcripcion-youtube");
+        reqDoc.addHeader("Authorization", "Bearer " + docJwt);
+        MockHttpServletResponse resDoc = new MockHttpServletResponse();
+        MockFilterChain chainDoc = new MockFilterChain();
+        filter.doFilter(reqDoc, resDoc, chainDoc);
+        assertEquals(200, resDoc.getStatus());
+        assertNotNull(chainDoc.getRequest());
+    }
 }

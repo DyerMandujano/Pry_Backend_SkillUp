@@ -2,6 +2,8 @@ package com.skillup.api.rest.controller;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
 // Importa todas las clases necesarias
 import com.skillup.api.rest.model.Docente;
 import com.skillup.api.rest.service.DocenteService;
@@ -16,6 +19,8 @@ import com.skillup.api.rest.service.DocenteService;
 @RestController
 @RequestMapping("/api/docentes")
 public class DocenteController {
+
+    private static final Logger log = LoggerFactory.getLogger(DocenteController.class);
     
     @Autowired
     private DocenteService docenteService;
@@ -30,7 +35,8 @@ public class DocenteController {
             List<Docente> docentes = docenteService.listarTodosDocentes();
             return ResponseEntity.ok(docentes);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.warn("Error al listar docentes: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al listar los docentes."));
         }
     }
 
@@ -44,7 +50,8 @@ public class DocenteController {
             Docente docente = docenteService.obtenerDocente(idDocente);
             return ResponseEntity.ok(docente); // Devuelve el JSON del docente
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.warn("Error al obtener docente id={}: {}", idDocente, e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo obtener la información del docente."));
         }
     }
     

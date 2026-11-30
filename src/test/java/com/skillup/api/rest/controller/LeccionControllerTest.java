@@ -19,6 +19,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.skillup.api.rest.model.Leccion;
 import com.skillup.api.rest.service.LeccionService;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -106,5 +110,21 @@ public class LeccionControllerTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Lección eliminada correctamente")));
 
         verify(leccionService, times(1)).eliminarLeccion(1);
+    }
+
+    @Test
+    @DisplayName("REST-LEC-05 [H21]: Valida allowlist HTTPS de YouTube y extrae videoId estricto")
+    void testYoutubeAllowlistYVideoIdEstricto() {
+        assertTrue(controller.esUrlYouTubePermitida("https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ"));
+        assertTrue(controller.esUrlYouTubePermitida("https://rr1---sn.googlevideo.com/videoplayback"));
+
+        assertFalse(controller.esUrlYouTubePermitida("http://www.youtube.com/api/timedtext"));
+        assertFalse(controller.esUrlYouTubePermitida("http://169.254.169.254/latest/meta-data"));
+        assertFalse(controller.esUrlYouTubePermitida("https://evil.com/youtube.com"));
+        assertFalse(controller.esUrlYouTubePermitida("https://youtube.com.evil.com/timedtext"));
+        assertFalse(controller.esUrlYouTubePermitida("https://youtube.com@evil.com/timedtext"));
+
+        assertEquals("dQw4w9WgXcQ", controller.extraerVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+        assertNull(controller.extraerVideoId("https://www.youtube.com/watch?v=abc\"injected"));
     }
 }

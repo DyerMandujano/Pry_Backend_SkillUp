@@ -2,18 +2,23 @@ package com.skillup.api.rest.controller;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.dtos.EvaluacionCursoDTO;
 import com.skillup.api.rest.service.EvaluacionCursoService;
 
 @RestController
 @RequestMapping("/api/evaluacion")
 public class EvaluacionCursoController {
+
+	private static final Logger log = LoggerFactory.getLogger(EvaluacionCursoController.class);
 
 	 @Autowired
 	    private EvaluacionCursoService evaluacionCursoService;
@@ -31,7 +36,8 @@ public class EvaluacionCursoController {
 	            com.skillup.api.rest.dtos.EvaluacionEstadoDTO estado = evaluacionCursoService.obtenerEstadoEvaluacion(idSeccion, idEstudiante);
 	            return org.springframework.http.ResponseEntity.ok(estado);
 	        } catch (Exception e) {
-	            return org.springframework.http.ResponseEntity.badRequest().body(e.getMessage());
+	            log.warn("Error al consultar estado de evaluación seccion={} estudiante={}: {}", idSeccion, idEstudiante, e.getMessage());
+	            return org.springframework.http.ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "Error al consultar el estado de la evaluación."));
 	        }
 	    }
 
@@ -49,7 +55,8 @@ public class EvaluacionCursoController {
 	            com.skillup.api.rest.dtos.EvaluacionResultadoDTO resultado = evaluacionCursoService.evaluarYGuardarRespuestas(idSeccion, submitDTO);
 	            return org.springframework.http.ResponseEntity.ok(resultado);
 	        } catch (Exception e) {
-	            return org.springframework.http.ResponseEntity.badRequest().body(e.getMessage());
+	            log.warn("Error al enviar evaluación seccion={}: {}", idSeccion, e.getMessage());
+	            return org.springframework.http.ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo procesar la evaluación."));
 	        }
 	    }
 }

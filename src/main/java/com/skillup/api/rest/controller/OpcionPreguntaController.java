@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.model.OpcionPregunta;
 import com.skillup.api.rest.service.OpcionPreguntaService;
 
@@ -65,7 +66,7 @@ public class OpcionPreguntaController {
             opcionPreguntaService.eliminarOpcPregunta(id);
             return ResponseEntity.ok("Opción eliminada correctamente");
         } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ErrorSanitizer.sanitizar(e, "No se pudo eliminar la opción."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }

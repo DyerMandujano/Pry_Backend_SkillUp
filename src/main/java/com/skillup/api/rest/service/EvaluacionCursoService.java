@@ -290,6 +290,8 @@ public class EvaluacionCursoService {
                 resultado.setCuentaDeshabilitada(true);
                 resultado.setMensaje("Su cuenta ha sido deshabilitada por límite de intentos al rendir la evaluación final.");
             } else {
+                // H05: Ocultar las claves correctas mientras aún queden intentos disponibles
+                detalles.forEach(d -> d.setIdOpCorrecta(null));
                 resultado.setCuentaDeshabilitada(false);
                 resultado.setMensaje("Has contestado " + correctas + " correctas y " + incorrectas + " incorrectas (" + resultado.getContador() + "). Te queda " + nuevosIntentos + " intento(s) para rendir la evaluación.");
             }
@@ -301,7 +303,7 @@ public class EvaluacionCursoService {
     public boolean haAprobadoEvaluacion(int idEstudiante, int idCurso) {
         List<PreguntaEvaluacion> preguntas = preguntaEvaluacionRepository.findByCurso(idCurso);
         if (preguntas.isEmpty()) {
-            return true;
+            return false;
         }
 
         List<RespuestaEstudiante> respuestas = respuestaEstudianteRepository.findRespuestasByEstudianteYCurso(idEstudiante, idCurso);
