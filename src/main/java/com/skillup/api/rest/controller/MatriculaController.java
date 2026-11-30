@@ -8,6 +8,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.skillup.api.rest.service.MatriculaService;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Matricula Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/matriculas")
 public class MatriculaController {

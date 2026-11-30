@@ -14,6 +14,11 @@ import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.dtos.EvaluacionCursoDTO;
 import com.skillup.api.rest.service.EvaluacionCursoService;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Evaluacion Curso Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/evaluacion")
 public class EvaluacionCursoController {
@@ -23,6 +28,11 @@ public class EvaluacionCursoController {
 	 @Autowired
 	    private EvaluacionCursoService evaluacionCursoService;
 
+	    /**
+	     * Endpoint REST: Lista evaluacion.
+	     * @param idSeccion parámetro de entrada (id seccion).
+	     * @return resultado de tipo {@code List<EvaluacionCursoDTO>} producido por la operación.
+	     */
 	    @GetMapping("/seccion/{idSeccion}")
 	    public List<EvaluacionCursoDTO> listarEvaluacion(@PathVariable int idSeccion) {
 	        return evaluacionCursoService.listarEvaluacion(idSeccion);

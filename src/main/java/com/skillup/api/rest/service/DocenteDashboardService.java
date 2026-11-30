@@ -9,12 +9,23 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Docente Dashboard Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class DocenteDashboardService {
 
+    /** Referencia configurada para entity manager. */
     @PersistenceContext
     private EntityManager entityManager;
 
+    /**
+     * Obtiene certificados por curso.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code List<Map<String, Object>>} producido por la operación.
+     */
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> getCertificadosPorCurso(int idDocente) {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery("SP_Dashboard_CertificadosPorCurso");
@@ -24,6 +35,11 @@ public class DocenteDashboardService {
         return query.getResultList();
     }
 
+    /**
+     * Obtiene ranking cursos.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code List<Map<String, Object>>} producido por la operación.
+     */
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> getRankingCursos(int idDocente) {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery("SP_Dashboard_RankingCursos");
@@ -32,6 +48,11 @@ public class DocenteDashboardService {
         return query.getResultList();
     }
 
+    /**
+     * Obtiene tendencia certificados.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code List<Map<String, Object>>} producido por la operación.
+     */
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> getTendenciaCertificados(int idDocente) {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery("SP_Dashboard_TendenciaCertificados");
@@ -40,6 +61,11 @@ public class DocenteDashboardService {
         return query.getResultList();
     }
 
+    /**
+     * Obtiene tendencia matriculas.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code List<Map<String, Object>>} producido por la operación.
+     */
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> getTendenciaMatriculas(int idDocente) {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery("SP_Dashboard_TendenciaMatriculas");
@@ -48,6 +74,11 @@ public class DocenteDashboardService {
         return query.getResultList();
     }
 
+    /**
+     * Obtiene estudiantes por curso.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code List<Map<String, Object>>} producido por la operación.
+     */
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> getEstudiantesPorCurso(int idDocente) {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery("SP_Dashboard_EstudiantesPorCurso");

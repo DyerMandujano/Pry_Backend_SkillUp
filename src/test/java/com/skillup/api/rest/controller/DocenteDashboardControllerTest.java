@@ -20,22 +20,36 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Docente Dashboard Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class DocenteDashboardControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para docente dashboard service. */
     @Mock
     private DocenteDashboardService docenteDashboardService;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private DocenteDashboardController controller;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Caso de prueba: REST-DASH-01: GET /api/docente-dashboard/certificados-por-curso/{idDocente} retorna lista.
+     */
     @Test
     @DisplayName("REST-DASH-01: GET /api/docente-dashboard/certificados-por-curso/{idDocente} retorna lista")
     void testGetCertificadosPorCurso() throws Exception {
@@ -50,6 +64,9 @@ public class DocenteDashboardControllerTest {
         verify(docenteDashboardService, times(1)).getCertificadosPorCurso(1);
     }
 
+    /**
+     * Caso de prueba: REST-DASH-02: GET /api/docente-dashboard/ranking-cursos/{idDocente} retorna ranking.
+     */
     @Test
     @DisplayName("REST-DASH-02: GET /api/docente-dashboard/ranking-cursos/{idDocente} retorna ranking")
     void testGetRankingCursos() throws Exception {
@@ -64,6 +81,9 @@ public class DocenteDashboardControllerTest {
         verify(docenteDashboardService, times(1)).getRankingCursos(1);
     }
 
+    /**
+     * Caso de prueba: REST-DASH-03: GET /api/docente-dashboard/tendencia-certificados/{idDocente} retorna tendencia.
+     */
     @Test
     @DisplayName("REST-DASH-03: GET /api/docente-dashboard/tendencia-certificados/{idDocente} retorna tendencia")
     void testGetTendenciaCertificados() throws Exception {
@@ -78,6 +98,9 @@ public class DocenteDashboardControllerTest {
         verify(docenteDashboardService, times(1)).getTendenciaCertificados(1);
     }
 
+    /**
+     * Caso de prueba: REST-DASH-04: Manejo de excepción devuelve badRequest.
+     */
     @Test
     @DisplayName("REST-DASH-04: Manejo de excepción devuelve badRequest")
     void testManejoError() throws Exception {

@@ -17,25 +17,40 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Matricula Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class MatriculaControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para matricula service. */
     @Mock
     private MatriculaService matriculaService;
 
+    /** Dependencia o dato de prueba para matricula repository. */
     @Mock
     private MatriculaRepository matriculaRepository;
 
+    /** Dependencia o dato de prueba para matricula controller. */
     @InjectMocks
     private MatriculaController matriculaController;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(matriculaController).build();
     }
 
+    /**
+     * Caso de prueba: REST-MAT-01: POST /api/matriculas/insertar registra matrícula exitosamente.
+     */
     @Test
     @DisplayName("REST-MAT-01: POST /api/matriculas/insertar registra matrícula exitosamente")
     void testInsertarMatricula() throws Exception {
@@ -50,6 +65,9 @@ public class MatriculaControllerTest {
         verify(matriculaService, times(1)).insertarMatricula(1, 100);
     }
 
+    /**
+     * Caso de prueba: REST-MAT-02: GET /api/matriculas/verificar verifica si estudiante está matriculado.
+     */
     @Test
     @DisplayName("REST-MAT-02: GET /api/matriculas/verificar verifica si estudiante está matriculado")
     void testVerificarMatricula() throws Exception {

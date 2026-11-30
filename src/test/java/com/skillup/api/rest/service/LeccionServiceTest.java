@@ -27,23 +27,36 @@ import com.skillup.api.rest.repository.LeccionReporsitory;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Leccion Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class LeccionServiceTest {
 
+    /** Dependencia o dato de prueba para leccion repository. */
     @Mock
     private LeccionReporsitory leccionRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para leccion service. */
     @InjectMocks
     private LeccionService leccionService;
 
+    /** Dependencia o dato de prueba para leccion prueba. */
     private Leccion leccionPrueba;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         leccionPrueba = new Leccion();
@@ -57,6 +70,9 @@ public class LeccionServiceTest {
         leccionPrueba.setMateriales(new ArrayList<>());
     }
 
+    /**
+     * Caso de prueba: CP-LECCION-01: Listar lecciones por sección delega al SP_ListarLeccionesporSeccion.
+     */
     @Test
     @DisplayName("CP-LECCION-01: Listar lecciones por sección delega al SP_ListarLeccionesporSeccion")
     void testListarLeccionesPorSeccion() {
@@ -72,6 +88,9 @@ public class LeccionServiceTest {
         verify(storedProcedureQuery).setParameter("id_seccion", 10);
     }
 
+    /**
+     * Caso de prueba: CP-LECCION-02: Obtener lección por ID existente retorna la entidad.
+     */
     @Test
     @DisplayName("CP-LECCION-02: Obtener lección por ID existente retorna la entidad")
     void testObtenerLeccionPorId_Existente() {
@@ -85,6 +104,9 @@ public class LeccionServiceTest {
         verify(leccionRepository).findById(100);
     }
 
+    /**
+     * Caso de prueba: CP-LECCION-03: Obtener lección por ID inexistente retorna null.
+     */
     @Test
     @DisplayName("CP-LECCION-03: Obtener lección por ID inexistente retorna null")
     void testObtenerLeccionPorId_NoExistente() {
@@ -96,6 +118,9 @@ public class LeccionServiceTest {
         verify(leccionRepository).findById(999);
     }
 
+    /**
+     * Caso de prueba: CP-LECCION-04: Insertar lección enlaza materiales y guarda en JPA.
+     */
     @Test
     @DisplayName("CP-LECCION-04: Insertar lección enlaza materiales y guarda en JPA")
     void testInsertarLeccion_ConMateriales() {
@@ -111,6 +136,9 @@ public class LeccionServiceTest {
         verify(leccionRepository).save(leccionPrueba);
     }
 
+    /**
+     * Caso de prueba: CP-LECCION-05: Actualizar lección modifica datos y guarda cambios.
+     */
     @Test
     @DisplayName("CP-LECCION-05: Actualizar lección modifica datos y guarda cambios")
     void testActualizarLeccion_ExistenteActualizaCampos() {

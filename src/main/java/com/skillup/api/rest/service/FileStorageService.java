@@ -28,6 +28,7 @@ import jakarta.annotation.PostConstruct;
 @Service
 public class FileStorageService {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(FileStorageService.class);
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
@@ -36,14 +37,20 @@ public class FileStorageService {
             "vtt", "srt", "txt"
     );
 
+    /** Referencia configurada para archivo repository. */
     @Autowired
     private ArchivoAlmacenadoRepository archivoRepository;
 
+    /** Referencia configurada para jdbc template. */
     @Autowired(required = false)
     private JdbcTemplate jdbcTemplate;
 
+    /** Referencia configurada para tabla verificada. */
     private volatile boolean tablaVerificada = false;
 
+    /**
+     * Asegurar tabla existe.
+     */
     @PostConstruct
     public synchronized void asegurarTablaExiste() {
         if (tablaVerificada || jdbcTemplate == null) {
@@ -76,6 +83,10 @@ public class FileStorageService {
     @Transactional
     public String guardarArchivo(MultipartFile archivo, String nombreDeseado) throws IOException {
         if (archivo == null || archivo.isEmpty()) {
+            /**
+             * Illegal argument exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new IllegalArgumentException("El archivo está vacío.");
         }
         if (!tablaVerificada) {
@@ -112,17 +123,35 @@ public class FileStorageService {
         return safeName;
     }
 
+    /**
+     * Valida extension permitida.
+     * @param fileName parámetro de entrada (file name).
+     */
     private void validarExtensionPermitida(String fileName) {
         int dotIdx = fileName != null ? fileName.lastIndexOf('.') : -1;
         if (dotIdx <= 0 || dotIdx == fileName.length() - 1) {
+            /**
+             * Illegal argument exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new IllegalArgumentException("Tipo de archivo no permitido: falta extensión válida.");
         }
         String ext = fileName.substring(dotIdx + 1).toLowerCase(Locale.ROOT);
         if (!ALLOWED_EXTENSIONS.contains(ext)) {
+            /**
+             * Illegal argument exception.
+             * @param ext parámetro de entrada (ext).
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new IllegalArgumentException("Tipo de archivo no permitido: ." + ext);
         }
     }
 
+    /**
+     * Obtiene archivo.
+     * @param nombreArchivo parámetro de entrada (nombre archivo).
+     * @return resultado de tipo {@code Optional<ArchivoAlmacenado>} producido por la operación.
+     */
     @Transactional
     public Optional<ArchivoAlmacenado> obtenerArchivo(String nombreArchivo) {
         if (nombreArchivo == null || nombreArchivo.trim().isEmpty()) {
@@ -135,6 +164,11 @@ public class FileStorageService {
         return archivoRepository.findByNombreArchivo(safeName);
     }
 
+    /**
+     * Sanitiza nombre archivo.
+     * @param rawName parámetro de entrada (raw name).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     public String sanitizarNombreArchivo(String rawName) {
         if (rawName == null || rawName.trim().isEmpty()) {
             return "archivo_" + System.currentTimeMillis();
@@ -155,6 +189,12 @@ public class FileStorageService {
         return soloNombre;
     }
 
+    /**
+     * Resolver content type.
+     * @param fileName parámetro de entrada (file name).
+     * @param rawContentType parámetro de entrada (raw content type).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     public String resolverContentType(String fileName, String rawContentType) {
         String lower = fileName != null ? fileName.toLowerCase(Locale.ROOT) : "";
 

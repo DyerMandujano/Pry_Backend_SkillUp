@@ -29,6 +29,7 @@ public class SecurityHeadersFilter implements Filter {
     private static final String DEFAULT_ALLOWED_ORIGINS =
             "http://localhost:4200,https://localhost:4200,http://127.0.0.1:4200,https://127.0.0.1:4200,https://proyecto-front-end-skill-up-two.vercel.app";
 
+    /** Referencia configurada para allowed origins raw. */
     @Value("${app.security.cors.allowed-origins:" + DEFAULT_ALLOWED_ORIGINS + "}")
     private String allowedOriginsRaw = DEFAULT_ALLOWED_ORIGINS;
 
@@ -68,6 +69,11 @@ public class SecurityHeadersFilter implements Filter {
         chain.doFilter(request, response);
     }
 
+    /**
+     * Extract normalized path.
+     * @param request parámetro de entrada (request).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     private String extractNormalizedPath(ServletRequest request) {
         if (!(request instanceof HttpServletRequest httpReq) || httpReq.getRequestURI() == null) {
             return "";
@@ -80,6 +86,10 @@ public class SecurityHeadersFilter implements Filter {
         return uri.toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Build frame ancestors origins.
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     private String buildFrameAncestorsOrigins() {
         String raw = (allowedOriginsRaw != null && !allowedOriginsRaw.isBlank())
                 ? allowedOriginsRaw

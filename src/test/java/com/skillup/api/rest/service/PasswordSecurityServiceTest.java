@@ -7,10 +7,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Password Security Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 public class PasswordSecurityServiceTest {
 
+    /** Dependencia o dato de prueba para service. */
     private final PasswordSecurityService service = new PasswordSecurityService(10);
 
+    /**
+     * Caso de prueba: BCRYPT-01 [H12]: Genera hash BCrypt válido y verifica coincidencia.
+     */
     @Test
     @DisplayName("BCRYPT-01 [H12]: Genera hash BCrypt válido y verifica coincidencia")
     void testHashYVerificacionBcrypt() {
@@ -22,6 +31,9 @@ public class PasswordSecurityServiceTest {
         assertFalse(service.esHashBcrypt("salt:deadbeef123456"));
     }
 
+    /**
+     * Caso de prueba: BCRYPT-02 [H12]: Rechaza contraseñas mayores a 72 bytes UTF-8 para evitar truncamiento.
+     */
     @Test
     @DisplayName("BCRYPT-02 [H12]: Rechaza contraseñas mayores a 72 bytes UTF-8 para evitar truncamiento")
     void testRechazaMayorA72BytesUtf8() {
@@ -36,6 +48,9 @@ public class PasswordSecurityServiceTest {
                 PasswordSecurityService.validarPoliticaYLongitud(largaUtf8, largaUtf8));
     }
 
+    /**
+     * Caso de prueba: BCRYPT-03: Política exige complejidad mínima (mayúscula, minúscula, número, símbolo, >=8).
+     */
     @Test
     @DisplayName("BCRYPT-03: Política exige complejidad mínima (mayúscula, minúscula, número, símbolo, >=8)")
     void testPoliticaComplejidad() {

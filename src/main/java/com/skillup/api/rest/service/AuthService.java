@@ -36,49 +36,72 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.StoredProcedureQuery;
 import jakarta.persistence.TypedQuery;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Auth Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class AuthService {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
+    /** Referencia configurada para entity manager. */
     @PersistenceContext
     private EntityManager entityManager;
 
+    /** Referencia configurada para rsa crypto service. */
     @Autowired
     private RsaCryptoService rsaCryptoService;
 
+    /** Referencia configurada para jwt token service. */
     @Autowired(required = false)
     private JwtTokenService jwtTokenService;
 
+    /** Referencia configurada para password recovery service. */
     @Autowired(required = false)
     private PasswordRecoveryService passwordRecoveryService;
 
+    /** Referencia configurada para password security service. */
     @Autowired(required = false)
     private PasswordSecurityService passwordSecurityService;
 
+    /** Referencia configurada para usuario repository. */
     @Autowired(required = false)
     private UsuarioRepository usuarioRepository;
 
+    /** Referencia configurada para transaction manager. */
     @Autowired(required = false)
     private PlatformTransactionManager transactionManager;
 
+    /** Referencia configurada para password recovery enabled. */
     @Value("${app.security.recovery.enabled:false}")
     private boolean passwordRecoveryEnabled = false;
 
+    /** Referencia configurada para expose simulated sms code. */
     @Value("${app.security.sms.expose-simulated-code:false}")
     private boolean exposeSimulatedSmsCode = false;
 
+    /** Referencia configurada para migrate on login. */
     @Value("${app.security.password.migrate-on-login:false}")
     private boolean migrateOnLogin = false;
 
+    /** Referencia configurada para login ip max attempts. */
     @Value("${app.security.login.ip-max-attempts:20}")
     private int loginIpMaxAttempts = 20;
 
+    /** Referencia configurada para login ip window minutes. */
     @Value("${app.security.login.ip-window-minutes:15}")
     private int loginIpWindowMinutes = 15;
 
+    /** Referencia configurada para login failures by ip. */
     private final ConcurrentHashMap<String, Deque<Long>> loginFailuresByIp = new ConcurrentHashMap<>();
 
+    /**
+     * Obtiene jwt service.
+     * @return resultado de tipo {@code JwtTokenService} producido por la operación.
+     */
     private JwtTokenService getJwtService() {
         if (this.jwtTokenService == null) {
             this.jwtTokenService = new JwtTokenService();
@@ -86,6 +109,10 @@ public class AuthService {
         return this.jwtTokenService;
     }
 
+    /**
+     * Obtiene password security service.
+     * @return resultado de tipo {@code PasswordSecurityService} producido por la operación.
+     */
     private PasswordSecurityService getPasswordSecurityService() {
         if (this.passwordSecurityService == null) {
             this.passwordSecurityService = new PasswordSecurityService();
@@ -93,18 +120,34 @@ public class AuthService {
         return this.passwordSecurityService;
     }
 
+    /**
+     * Asigna password recovery enabled.
+     * @param passwordRecoveryEnabled parámetro de entrada (password recovery enabled).
+     */
     public void setPasswordRecoveryEnabled(boolean passwordRecoveryEnabled) {
         this.passwordRecoveryEnabled = passwordRecoveryEnabled;
     }
 
+    /**
+     * Asigna expose simulated sms code.
+     * @param exposeSimulatedSmsCode parámetro de entrada (expose simulated sms code).
+     */
     public void setExposeSimulatedSmsCode(boolean exposeSimulatedSmsCode) {
         this.exposeSimulatedSmsCode = exposeSimulatedSmsCode;
     }
 
+    /**
+     * Asigna migrate on login.
+     * @param migrateOnLogin parámetro de entrada (migrate on login).
+     */
     public void setMigrateOnLogin(boolean migrateOnLogin) {
         this.migrateOnLogin = migrateOnLogin;
     }
 
+    /**
+     * Asigna login ip max attempts.
+     * @param loginIpMaxAttempts parámetro de entrada (login ip max attempts).
+     */
     public void setLoginIpMaxAttempts(int loginIpMaxAttempts) {
         this.loginIpMaxAttempts = loginIpMaxAttempts;
     }
@@ -118,8 +161,18 @@ public class AuthService {
         return validarLogin(loginRequest, null);
     }
 
+    /**
+     * Valida login.
+     * @param loginRequest parámetro de entrada (login request).
+     * @param clientIp parámetro de entrada (client ip).
+     * @return resultado de tipo {@code LoginResponse} producido por la operación.
+     */
     public LoginResponse validarLogin(LoginRequest loginRequest, String clientIp) {
         if (loginRequest == null || loginRequest.getUsername() == null || loginRequest.getContrasenia() == null) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Credenciales incorrectas");
         }
 
@@ -204,6 +257,10 @@ public class AuthService {
         } catch (Exception e) {
             log.error("Error inesperado durante validación de login para usuario={}: {}",
                     identificador, e.getMessage());
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Error interno durante la autenticación.");
         }
     }
@@ -219,6 +276,10 @@ public class AuthService {
 
         if (persona != null && persona.getEstado() == 0) {
             log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Su cuenta ha sido deshabilitada por límite de intentos al rendir la evaluación final.");
         }
 
@@ -235,6 +296,10 @@ public class AuthService {
                         retryAfter);
             }
             log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Su cuenta ha sido deshabilitada por límite de intentos al rendir la evaluación final.");
         }
 
@@ -258,6 +323,10 @@ public class AuthService {
                         1800L);
             }
             log.warn("[SECURITY] LOGIN_FAIL identificador={}", identificador);
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Credenciales incorrectas.");
         }
 
@@ -296,6 +365,12 @@ public class AuthService {
                 idRolEspecifico);
     }
 
+    /**
+     * Resolver id rol especifico yvalidar activo.
+     * @param usuario parámetro de entrada (usuario).
+     * @param identificador parámetro de entrada (identificador).
+     * @return resultado de tipo {@code Integer} producido por la operación.
+     */
     private Integer resolverIdRolEspecificoYValidarActivo(Usuario usuario, String identificador) {
         if (entityManager == null || usuario.getRol() == null) {
             return null;
@@ -311,6 +386,10 @@ public class AuthService {
                     Estudiante est = list.get(0);
                     if (est.getEstado() == 0) {
                         log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
+                        /**
+                         * Runtime exception.
+                         * @return resultado de tipo {@code throw new} producido por la operación.
+                         */
                         throw new RuntimeException("Su cuenta ha sido deshabilitada por límite de intentos al rendir la evaluación final.");
                     }
                     return est.getIdEstudiante();
@@ -326,6 +405,10 @@ public class AuthService {
                     Docente doc = list.get(0);
                     if (doc.getEstado() == 0) {
                         log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
+                        /**
+                         * Runtime exception.
+                         * @return resultado de tipo {@code throw new} producido por la operación.
+                         */
                         throw new RuntimeException("Su cuenta ha sido deshabilitada. Contacte al administrador.");
                     }
                     return doc.getIdDocente();
@@ -335,6 +418,12 @@ public class AuthService {
         return null;
     }
 
+    /**
+     * Migrar password abcrypt sin bloquear.
+     * @param idUsuario parámetro de entrada (id usuario).
+     * @param hashAnterior parámetro de entrada (hash anterior).
+     * @param contraseniaPlana parámetro de entrada (contrasenia plana).
+     */
     private void migrarPasswordABcryptSinBloquear(Integer idUsuario, String hashAnterior, String contraseniaPlana) {
         try {
             PasswordSecurityService pwdSec = getPasswordSecurityService();
@@ -359,6 +448,10 @@ public class AuthService {
         }
     }
 
+    /**
+     * Ejecutar en nueva transaccion.
+     * @param accion parámetro de entrada (accion).
+     */
     private void ejecutarEnNuevaTransaccion(Runnable accion) {
         if (transactionManager != null) {
             TransactionTemplate tpl = new TransactionTemplate(transactionManager);
@@ -369,6 +462,10 @@ public class AuthService {
         }
     }
 
+    /**
+     * Verifica rate limit ip.
+     * @param clientIp parámetro de entrada (client ip).
+     */
     private void verificarRateLimitIp(String clientIp) {
         if (clientIp == null || clientIp.isBlank() || loginIpMaxAttempts <= 0) {
             return;
@@ -395,6 +492,10 @@ public class AuthService {
         }
     }
 
+    /**
+     * Registra fallo ip.
+     * @param clientIp parámetro de entrada (client ip).
+     */
     private void registrarFalloIp(String clientIp) {
         if (clientIp == null || clientIp.isBlank() || loginIpMaxAttempts <= 0) {
             return;
@@ -411,6 +512,11 @@ public class AuthService {
         }
     }
 
+    /**
+     * Busca usuario por identificador safe.
+     * @param identificador parámetro de entrada (identificador).
+     * @return resultado de tipo {@code Usuario} producido por la operación.
+     */
     private Usuario buscarUsuarioPorIdentificadorSafe(String identificador) {
         if (entityManager == null || identificador == null || identificador.isEmpty()) {
             return null;
@@ -429,6 +535,10 @@ public class AuthService {
     private void lanzarExcepcionPorFalloLogin(String identificador, String mensajeError) {
         if (esCuentaDeshabilitadaPorEvaluacion(mensajeError)) {
             log.warn("[SECURITY] LOGIN_FAIL_DISABLED identificador={}", identificador);
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException(mensajeError);
         }
 
@@ -441,13 +551,26 @@ public class AuthService {
                     ? mensajeError
                     : "Cuenta bloqueada por varios intentos, inténtelo nuevamente en 30 min.";
             log.warn("[SECURITY] LOGIN_BLOCKED_429 identificador={} retryAfter={}", identificador, retryAfter);
+            /**
+             * Too many login attempts exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new TooManyLoginAttemptsException(mensajeBloqueo, retryAfter);
         }
 
         log.warn("[SECURITY] LOGIN_FAIL identificador={}", identificador);
+        /**
+         * Runtime exception.
+         * @return resultado de tipo {@code throw new} producido por la operación.
+         */
         throw new RuntimeException(mensajeError);
     }
 
+    /**
+     * Verifica si es cuenta deshabilitada por evaluacion.
+     * @param mensaje parámetro de entrada (mensaje).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean esCuentaDeshabilitadaPorEvaluacion(String mensaje) {
         if (mensaje == null) {
             return false;
@@ -460,6 +583,11 @@ public class AuthService {
                 || lower.contains("reactivacion");
     }
 
+    /**
+     * Verifica si es mensaje bloqueo temporal.
+     * @param mensaje parámetro de entrada (mensaje).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean esMensajeBloqueoTemporal(String mensaje) {
         if (mensaje == null) {
             return false;
@@ -472,6 +600,11 @@ public class AuthService {
                 || lower.contains("inactiv");
     }
 
+    /**
+     * Obtiene segundos restantes bloqueo temporal.
+     * @param identificador parámetro de entrada (identificador).
+     * @return resultado de tipo {@code Long} producido por la operación.
+     */
     private Long obtenerSegundosRestantesBloqueoTemporal(String identificador) {
         if (identificador == null || identificador.isEmpty()) {
             return null;
@@ -493,6 +626,11 @@ public class AuthService {
         return null;
     }
 
+    /**
+     * Busca usuario por identificador.
+     * @param identificador parámetro de entrada (identificador).
+     * @return resultado de tipo {@code Usuario} producido por la operación.
+     */
     private Usuario buscarUsuarioPorIdentificador(String identificador) {
         TypedQuery<Usuario> queryUser = entityManager.createQuery(
             "SELECT u FROM Usuario u WHERE LOWER(u.username) = LOWER(:username)", Usuario.class
@@ -562,6 +700,10 @@ public class AuthService {
 
         String rol = request.getUsuario().getRol();
         if (rol == null || (!rol.equalsIgnoreCase("estudiante") && !rol.equalsIgnoreCase("docente"))) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El registro público solo permite roles 'estudiante' o 'docente'. No está autorizado a registrar cuentas de administrador.");
         }
 
@@ -573,11 +715,23 @@ public class AuthService {
      */
     @Transactional
     public void registrarAdmin(RegistroRequest request, String rolEjecutor) {
+        /**
+         * Runtime exception.
+         * @return resultado de tipo {@code throw new} producido por la operación.
+         */
         throw new RuntimeException("Acceso restringido: no está permitido registrar más administradores en la plataforma. Solo existe una cuenta de administrador.");
     }
 
+    /**
+     * Valida estructura registro.
+     * @param request parámetro de entrada (request).
+     */
     private void validarEstructuraRegistro(RegistroRequest request) {
         if (request == null || request.getPersona() == null || request.getUsuario() == null) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Los datos de persona y usuario son obligatorios");
         }
     }
@@ -684,6 +838,10 @@ public class AuthService {
      */
     public String verificarIdentificador(String identificador) {
         if (identificador == null || identificador.trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Ingrese un nombre de usuario o DNI válido.");
         }
 
@@ -719,6 +877,10 @@ public class AuthService {
             }
         }
 
+        /**
+         * Runtime exception.
+         * @return resultado de tipo {@code throw new} producido por la operación.
+         */
         throw new RuntimeException("No se encontró ninguna cuenta asociada al usuario o DNI ingresado.");
     }
 
@@ -727,9 +889,17 @@ public class AuthService {
      */
     public java.util.Map<String, Object> verificarIdentificadorDetallado(String identificador) {
         if (!passwordRecoveryEnabled) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La recuperación automática de contraseña está temporalmente deshabilitada por seguridad. Contacte al administrador.");
         }
         if (identificador == null || identificador.trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Ingrese un nombre de usuario o DNI válido.");
         }
 
@@ -770,6 +940,10 @@ public class AuthService {
 
         if (usuario == null) {
             log.warn("[SECURITY] RECOVERY_VERIFICAR_NOT_FOUND identificador={}", idLimpio);
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("No se encontró ninguna cuenta asociada al usuario o DNI ingresado.");
         }
 
@@ -800,9 +974,17 @@ public class AuthService {
     @Transactional
     public java.util.Map<String, Object> generarCodigoSmsPorIdentificador(String identificador, String tipoOperacion) {
         if (!passwordRecoveryEnabled) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La recuperación automática de contraseña está temporalmente deshabilitada por seguridad. Contacte al administrador.");
         }
         if (identificador == null || identificador.trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Ingrese un nombre de usuario o DNI válido.");
         }
 
@@ -829,6 +1011,10 @@ public class AuthService {
         }
 
         if (persona == null || persona.getCelular() == null || persona.getCelular().trim().length() != 9) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La cuenta no tiene un número de celular registrado.");
         }
 
@@ -841,12 +1027,24 @@ public class AuthService {
     @Transactional
     public void restablecerContrasenia(RecuperarPasswordDTO dto) {
         if (!passwordRecoveryEnabled) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La recuperación automática de contraseña está temporalmente deshabilitada por seguridad. Contacte al administrador.");
         }
         if (dto == null) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Los datos de restablecimiento son obligatorios.");
         }
         if (dto.getCodigoSms() == null || !dto.getCodigoSms().trim().matches("\\d{6}")) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El código de verificación OTP de 6 dígitos es obligatorio.");
         }
 
@@ -854,14 +1052,26 @@ public class AuthService {
         String confirmarDescifrada = rsaCryptoService.decryptPassword(dto.getConfirmarContrasenia());
 
         if (nuevaDescifrada == null || nuevaDescifrada.trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La nueva contraseña no puede estar vacía.");
         }
 
         if (!nuevaDescifrada.equals(confirmarDescifrada)) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Las contraseñas no coinciden. Verifíquelas e intente nuevamente.");
         }
 
         if (nuevaDescifrada.length() < 8) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La contraseña debe tener como mínimo 8 caracteres.");
         }
 
@@ -899,9 +1109,17 @@ public class AuthService {
     @Transactional
     public void cambiarPasswordAutenticado(String usernameAutenticado, RecuperarPasswordDTO dto) {
         if (usernameAutenticado == null || usernameAutenticado.trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("No se pudo identificar al usuario autenticado.");
         }
         if (dto == null) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Los datos de actualización son obligatorios.");
         }
 
@@ -915,6 +1133,10 @@ public class AuthService {
                 usuario = usuarioRepository.findByUsername(usernameAutenticado.trim());
             }
             if (usuario == null) {
+                /**
+                 * Runtime exception.
+                 * @return resultado de tipo {@code throw new} producido por la operación.
+                 */
                 throw new RuntimeException("No se encontró el usuario autenticado.");
             }
             String hashBcrypt = getPasswordSecurityService().hashear(nuevaDescifrada);
@@ -946,6 +1168,10 @@ public class AuthService {
             throw e;
         } catch (Exception e) {
             log.error("Error al actualizar contraseña autenticada para usuario={}: {}", usernameAutenticado, e.getMessage());
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("No se pudo actualizar la contraseña.");
         }
     }
@@ -957,6 +1183,10 @@ public class AuthService {
     public java.util.Map<String, Object> generarCodigoSms(String celular, String tipoOperacion, Integer idPersona) {
         String tipoNorm = tipoOperacion != null ? tipoOperacion.trim().toUpperCase(Locale.ROOT) : "REGISTRO";
         if ("RECUPERACION".equals(tipoNorm) && !passwordRecoveryEnabled) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La recuperación automática de contraseña está temporalmente deshabilitada por seguridad. Contacte al administrador.");
         }
         if (celular == null || celular.trim().length() != 9 || !celular.trim().startsWith("9")) {
@@ -983,6 +1213,10 @@ public class AuthService {
             String codigoGenerado = (String) sp.getOutputParameterValue("codigo_generado");
 
             if (resultado == null || resultado != 0) {
+                /**
+                 * Runtime exception.
+                 * @return resultado de tipo {@code throw new} producido por la operación.
+                 */
                 throw new RuntimeException(mensaje != null ? mensaje : "Error al generar código SMS.");
             }
 
@@ -997,6 +1231,10 @@ public class AuthService {
             throw e;
         } catch (Exception e) {
             log.error("Error al generar código SMS para tipoOperacion={}: {}", tipoNorm, e.getMessage());
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Error al generar código de verificación SMS.");
         }
     }
@@ -1007,9 +1245,17 @@ public class AuthService {
     @Transactional
     public java.util.Map<String, Object> validarCodigoSms(String celular, String codigoIngresado, String tipoOperacion) {
         if (celular == null || celular.trim().length() != 9) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El número de celular debe tener exactamente 9 dígitos.");
         }
         if (codigoIngresado == null || codigoIngresado.trim().length() != 6) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El código de verificación debe tener 6 dígitos.");
         }
 
@@ -1033,6 +1279,10 @@ public class AuthService {
             String mensaje = (String) sp.getOutputParameterValue("mensaje");
 
             if (esValido == null || !esValido) {
+                /**
+                 * Runtime exception.
+                 * @return resultado de tipo {@code throw new} producido por la operación.
+                 */
                 throw new RuntimeException(mensaje != null ? mensaje : "Código SMS inválido o expirado.");
             }
 
@@ -1044,6 +1294,10 @@ public class AuthService {
             throw e;
         } catch (Exception e) {
             log.error("Error al validar código SMS: {}", e.getMessage());
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Error al validar código de verificación SMS.");
         }
     }

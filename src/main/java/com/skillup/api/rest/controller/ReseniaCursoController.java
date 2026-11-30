@@ -21,12 +21,19 @@ import com.skillup.api.rest.service.ReseniaCursoService;
 
 import jakarta.validation.Valid;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Resenia Curso Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/cursos")
 public class ReseniaCursoController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(ReseniaCursoController.class);
 
+    /** Referencia configurada para resenia curso service. */
     @Autowired
     private ReseniaCursoService reseniaCursoService;
 

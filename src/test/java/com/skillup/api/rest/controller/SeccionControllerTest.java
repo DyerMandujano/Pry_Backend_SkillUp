@@ -22,24 +22,39 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Seccion Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class SeccionControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para seccion service. */
     @Mock
     private SeccionService seccionService;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private SeccionController controller;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Caso de prueba: REST-SEC-01: GET /api/secciones/curso/{idCurso} retorna secciones de curso.
+     */
     @Test
     @DisplayName("REST-SEC-01: GET /api/secciones/curso/{idCurso} retorna secciones de curso")
     void testListarPorCurso() throws Exception {
@@ -59,6 +74,9 @@ public class SeccionControllerTest {
         verify(seccionService, times(1)).listarSeccionesPorCurso(10);
     }
 
+    /**
+     * Caso de prueba: REST-SEC-02: GET /api/secciones/seccion/{id} retorna sección por ID.
+     */
     @Test
     @DisplayName("REST-SEC-02: GET /api/secciones/seccion/{id} retorna sección por ID")
     void testObtenerPorId() throws Exception {
@@ -75,6 +93,9 @@ public class SeccionControllerTest {
         verify(seccionService, times(1)).obtenerSeccionPorId(5);
     }
 
+    /**
+     * Caso de prueba: REST-SEC-03: POST /api/secciones inserta sección mediante servicio.
+     */
     @Test
     @DisplayName("REST-SEC-03: POST /api/secciones inserta sección mediante servicio")
     void testInsertarSeccion() throws Exception {
@@ -93,6 +114,9 @@ public class SeccionControllerTest {
         verify(seccionService, times(1)).insertarSeccion(any(Seccion.class));
     }
 
+    /**
+     * Caso de prueba: REST-SEC-04: DELETE /api/secciones/seccion/{id} elimina sección.
+     */
     @Test
     @DisplayName("REST-SEC-04: DELETE /api/secciones/seccion/{id} elimina sección")
     void testEliminarSeccion() throws Exception {

@@ -21,24 +21,39 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Usuario Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class UsuarioControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para usuario service. */
     @Mock
     private UsuarioService usuarioService;
 
+    /** Dependencia o dato de prueba para usuario controller. */
     @InjectMocks
     private UsuarioController usuarioController;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(usuarioController).build();
     }
 
+    /**
+     * Caso de prueba: REST-USR-01: GET /api/usuarios/perfil/{id} retorna perfil de persona.
+     */
     @Test
     @DisplayName("REST-USR-01: GET /api/usuarios/perfil/{id} retorna perfil de persona")
     void testObtenerPerfil() throws Exception {
@@ -59,6 +74,9 @@ public class UsuarioControllerTest {
         verify(usuarioService, times(1)).obtenerPerfil(1);
     }
 
+    /**
+     * Caso de prueba: REST-USR-02: PUT /api/usuarios/perfil/{id} actualiza perfil exitosamente.
+     */
     @Test
     @DisplayName("REST-USR-02: PUT /api/usuarios/perfil/{id} actualiza perfil exitosamente")
     void testActualizarPerfil() throws Exception {
@@ -77,6 +95,9 @@ public class UsuarioControllerTest {
         verify(usuarioService, times(1)).actualizarPerfil(eq(1), any(Persona.class));
     }
 
+    /**
+     * Caso de prueba: REST-USR-03: GET /api/usuarios/listar-personas retorna lista de personas.
+     */
     @Test
     @DisplayName("REST-USR-03: GET /api/usuarios/listar-personas retorna lista de personas")
     void testListarPersonas() throws Exception {

@@ -21,13 +21,20 @@ import com.skillup.api.rest.service.PreguntaEvaluacionService;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Pregunta Evaluacion Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/preguntas")
 public class PreguntaEvaluacionController {
 
+    /** Referencia configurada para pregunta evaluacion service. */
     @Autowired
     private PreguntaEvaluacionService preguntaEvaluacionService;
 
+    /** Referencia configurada para docente ownership service. */
     @Autowired(required = false)
     private DocenteOwnershipService docenteOwnershipService;
 

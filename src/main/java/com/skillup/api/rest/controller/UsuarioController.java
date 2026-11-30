@@ -17,12 +17,19 @@ import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.model.Persona;
 import com.skillup.api.rest.service.UsuarioService;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Usuario Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/usuarios") // URL base: http://localhost:8080/api/usuarios
 public class UsuarioController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(UsuarioController.class);
 
+    /** Referencia configurada para usuario service. */
     @Autowired
     private UsuarioService usuarioService;
 

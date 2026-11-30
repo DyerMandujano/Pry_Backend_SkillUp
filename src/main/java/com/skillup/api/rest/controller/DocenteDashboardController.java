@@ -11,15 +11,27 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Docente Dashboard Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/docente-dashboard")
 public class DocenteDashboardController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(DocenteDashboardController.class);
 
+    /** Referencia configurada para docente dashboard service. */
     @Autowired
     private DocenteDashboardService docenteDashboardService;
 
+    /**
+     * Endpoint REST: Obtiene certificados por curso.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code ResponseEntity<?>} producido por la operación.
+     */
     @GetMapping("/certificados-por-curso/{idDocente}")
     public ResponseEntity<?> getCertificadosPorCurso(@PathVariable int idDocente) {
         try {
@@ -31,6 +43,11 @@ public class DocenteDashboardController {
         }
     }
 
+    /**
+     * Endpoint REST: Obtiene ranking cursos.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code ResponseEntity<?>} producido por la operación.
+     */
     @GetMapping("/ranking-cursos/{idDocente}")
     public ResponseEntity<?> getRankingCursos(@PathVariable int idDocente) {
         try {
@@ -42,6 +59,11 @@ public class DocenteDashboardController {
         }
     }
 
+    /**
+     * Endpoint REST: Obtiene tendencia certificados.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code ResponseEntity<?>} producido por la operación.
+     */
     @GetMapping("/tendencia-certificados/{idDocente}")
     public ResponseEntity<?> getTendenciaCertificados(@PathVariable int idDocente) {
         try {
@@ -53,6 +75,11 @@ public class DocenteDashboardController {
         }
     }
 
+    /**
+     * Endpoint REST: Obtiene tendencia matriculas.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code ResponseEntity<?>} producido por la operación.
+     */
     @GetMapping("/tendencia-matriculas/{idDocente}")
     public ResponseEntity<?> getTendenciaMatriculas(@PathVariable int idDocente) {
         try {
@@ -64,6 +91,11 @@ public class DocenteDashboardController {
         }
     }
 
+    /**
+     * Endpoint REST: Obtiene estudiantes por curso.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code ResponseEntity<?>} producido por la operación.
+     */
     @GetMapping("/estudiantes-por-curso/{idDocente}")
     public ResponseEntity<?> getEstudiantesPorCurso(@PathVariable int idDocente) {
         try {

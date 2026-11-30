@@ -14,15 +14,25 @@ import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+/**
+ * Componente de configuración transversal y seguridad para Cors Config.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
 
     private static final String DEFAULT_ALLOWED_ORIGINS =
             "http://localhost:4200,https://localhost:4200,http://127.0.0.1:4200,https://127.0.0.1:4200,https://proyecto-front-end-skill-up-two.vercel.app";
 
+    /** Referencia configurada para allowed origins raw. */
     @Value("${app.security.cors.allowed-origins:" + DEFAULT_ALLOWED_ORIGINS + "}")
     private String allowedOriginsRaw = DEFAULT_ALLOWED_ORIGINS;
 
+    /**
+     * Obtiene exact allowed origins.
+     * @return resultado de tipo {@code List<String>} producido por la operación.
+     */
     private List<String> getExactAllowedOrigins() {
         String raw = (allowedOriginsRaw != null && !allowedOriginsRaw.isBlank())
                 ? allowedOriginsRaw
@@ -36,6 +46,10 @@ public class CorsConfig implements WebMvcConfigurer {
                 : origins;
     }
 
+    /**
+     * Add cors mappings.
+     * @param registry parámetro de entrada (registry).
+     */
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         List<String> origins = getExactAllowedOrigins();
@@ -48,6 +62,10 @@ public class CorsConfig implements WebMvcConfigurer {
                 .maxAge(3600);
     }
 
+    /**
+     * Cors filter registration.
+     * @return resultado de tipo {@code FilterRegistrationBean<CorsFilter>} producido por la operación.
+     */
     @Bean
     public FilterRegistrationBean<CorsFilter> corsFilterRegistration() {
         CorsConfiguration config = new CorsConfiguration();

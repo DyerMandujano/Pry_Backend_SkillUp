@@ -21,13 +21,20 @@ import com.skillup.api.rest.service.OpcionPreguntaService;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Opcion Pregunta Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/opcionpreguntas")
 public class OpcionPreguntaController {
 
+    /** Referencia configurada para opcion pregunta service. */
     @Autowired
     private OpcionPreguntaService opcionPreguntaService;
 
+    /** Referencia configurada para docente ownership service. */
     @Autowired(required = false)
     private DocenteOwnershipService docenteOwnershipService;
 

@@ -20,22 +20,36 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Docente Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class DocenteControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para docente service. */
     @Mock
     private DocenteService docenteService;
 
+    /** Dependencia o dato de prueba para docente controller. */
     @InjectMocks
     private DocenteController docenteController;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(docenteController).build();
     }
 
+    /**
+     * Caso de prueba: REST-DOC-01: GET /api/docentes retorna lista de docentes.
+     */
     @Test
     @DisplayName("REST-DOC-01: GET /api/docentes retorna lista de docentes")
     void testListarTodos() throws Exception {
@@ -51,6 +65,9 @@ public class DocenteControllerTest {
         verify(docenteService, times(1)).listarTodosDocentes();
     }
 
+    /**
+     * Caso de prueba: REST-DOC-02: GET /api/docentes/{id} retorna un docente existente.
+     */
     @Test
     @DisplayName("REST-DOC-02: GET /api/docentes/{id} retorna un docente existente")
     void testObtenerUno() throws Exception {
@@ -66,6 +83,9 @@ public class DocenteControllerTest {
         verify(docenteService, times(1)).obtenerDocente(3);
     }
 
+    /**
+     * Caso de prueba: REST-DOC-03: GET /api/docentes/{id} retorna bad request ante excepción.
+     */
     @Test
     @DisplayName("REST-DOC-03: GET /api/docentes/{id} retorna bad request ante excepción")
     void testObtenerUnoError() throws Exception {

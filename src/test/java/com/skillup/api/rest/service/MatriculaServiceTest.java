@@ -16,18 +16,29 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.ParameterMode;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Matricula Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class MatriculaServiceTest {
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para matricula service. */
     @InjectMocks
     private MatriculaService matriculaService;
 
+    /**
+     * Caso de prueba: CP-MATRICULA-01: Insertar matrícula delega al SP_InsertMatricula con parámetros.
+     */
     @Test
     @DisplayName("CP-MATRICULA-01: Insertar matrícula delega al SP_InsertMatricula con parámetros")
     void testInsertarMatricula_Exitoso() {
@@ -43,6 +54,9 @@ public class MatriculaServiceTest {
         verify(storedProcedureQuery).execute();
     }
 
+    /**
+     * Caso de prueba: CP-MATRICULA-02 [Negativo]: Falla en ejecución de SP_InsertMatricula propaga RuntimeException.
+     */
     @Test
     @DisplayName("CP-MATRICULA-02 [Negativo]: Falla en ejecución de SP_InsertMatricula propaga RuntimeException")
     void testInsertarMatricula_ErrorBD() {

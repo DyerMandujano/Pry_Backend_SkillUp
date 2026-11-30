@@ -37,32 +37,48 @@ import com.skillup.api.rest.repository.UsuarioRepository;
 
 import jakarta.persistence.EntityManager;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Solicitud Pago Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class SolicitudPagoServiceTest {
 
+    /** Dependencia o dato de prueba para solicitud pago repository. */
     @Mock
     private SolicitudPagoRepository solicitudPagoRepository;
 
+    /** Dependencia o dato de prueba para estudiante repository. */
     @Mock
     private EstudianteRepository estudianteRepository;
 
+    /** Dependencia o dato de prueba para persona repository. */
     @Mock
     private PersonaRepository personaRepository;
 
+    /** Dependencia o dato de prueba para usuario repository. */
     @Mock
     private UsuarioRepository usuarioRepository;
 
+    /** Dependencia o dato de prueba para matricula repository. */
     @Mock
     private MatriculaRepository matriculaRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para solicitud pago service. */
     @InjectMocks
     private SolicitudPagoService solicitudPagoService;
 
+    /** Dependencia o dato de prueba para solicitud pendiente. */
     private SolicitudPago solicitudPendiente;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         solicitudPendiente = new SolicitudPago();
@@ -75,6 +91,9 @@ public class SolicitudPagoServiceTest {
         solicitudPendiente.setFechaSubida(new Date());
     }
 
+    /**
+     * Caso de prueba: HU17 Escenario 1: Aprobar solicitud reactiva la cuenta y restablece intentos.
+     */
     @Test
     @DisplayName("HU17 Escenario 1: Aprobar solicitud reactiva la cuenta y restablece intentos")
     void testAprobarSolicitudExitoso() {
@@ -109,6 +128,9 @@ public class SolicitudPagoServiceTest {
         verify(solicitudPagoRepository).save(solicitudPendiente);
     }
 
+    /**
+     * Caso de prueba: HU17 Escenario 2: Rechazar solicitud con motivo válido registra observación y fecha.
+     */
     @Test
     @DisplayName("HU17 Escenario 2: Rechazar solicitud con motivo válido registra observación y fecha")
     void testRechazarSolicitudConMotivoValido() {
@@ -123,6 +145,9 @@ public class SolicitudPagoServiceTest {
         assertNotNull(resultado.getFechaRevision());
     }
 
+    /**
+     * Caso de prueba: HU17 Escenario 3: Rechazar solicitud sin motivo lanza excepción obligatoria.
+     */
     @Test
     @DisplayName("HU17 Escenario 3: Rechazar solicitud sin motivo lanza excepción obligatoria")
     void testRechazarSolicitudSinMotivoLanzaExcepcion() {
@@ -135,6 +160,9 @@ public class SolicitudPagoServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-PAGO-04: Registrar pago - Validación de N° Operación obligatorio.
+     */
     @Test
     @DisplayName("CP-PAGO-04: Registrar pago - Validación de N° Operación obligatorio")
     void testRegistrarSolicitud_ValidacionNumOperacionObligatorio() {
@@ -147,6 +175,9 @@ public class SolicitudPagoServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-PAGO-05: Registrar pago - Validación de Monto obligatorio.
+     */
     @Test
     @DisplayName("CP-PAGO-05: Registrar pago - Validación de Monto obligatorio")
     void testRegistrarSolicitud_ValidacionMontoObligatorio() {
@@ -159,6 +190,9 @@ public class SolicitudPagoServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-PAGO-06: Registrar pago con comprobante - Validación de Monto mayor a cero.
+     */
     @Test
     @DisplayName("CP-PAGO-06: Registrar pago con comprobante - Validación de Monto mayor a cero")
     void testRegistrarSolicitudConComprobante_MontoInvalido() {
@@ -169,6 +203,9 @@ public class SolicitudPagoServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-PAGO-07: Registrar pago con comprobante - Validación de Método de Pago obligatorio.
+     */
     @Test
     @DisplayName("CP-PAGO-07: Registrar pago con comprobante - Validación de Método de Pago obligatorio")
     void testRegistrarSolicitudConComprobante_MetodoPagoObligatorio() {
@@ -179,6 +216,9 @@ public class SolicitudPagoServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-PAGO-08: Listar solicitudes filtradas por estado Pendiente.
+     */
     @Test
     @DisplayName("CP-PAGO-08: Listar solicitudes filtradas por estado Pendiente")
     void testListarSolicitudes_FiltroPorEstadoPendiente() {
@@ -193,6 +233,9 @@ public class SolicitudPagoServiceTest {
         verify(solicitudPagoRepository).findByEstadoOrderByFechaSubidaDesc("Pendiente");
     }
 
+    /**
+     * Caso de prueba: CP-PAGO-09 [H06]: No permite aprobar ni rechazar solicitudes ya procesadas.
+     */
     @Test
     @DisplayName("CP-PAGO-09 [H06]: No permite aprobar ni rechazar solicitudes ya procesadas")
     void testNoPermiteReprocesarSolicitudNoPendiente() {
@@ -203,6 +246,9 @@ public class SolicitudPagoServiceTest {
         assertThrows(RuntimeException.class, () -> solicitudPagoService.rechazarSolicitud(1, "Motivo"));
     }
 
+    /**
+     * Caso de prueba: CP-PAGO-10 [H06]: Rechaza número de operación duplicado en solicitud activa.
+     */
     @Test
     @DisplayName("CP-PAGO-10 [H06]: Rechaza número de operación duplicado en solicitud activa")
     void testRechazaOperacionDuplicada() {
@@ -214,6 +260,9 @@ public class SolicitudPagoServiceTest {
                 10, "OP-998877", new BigDecimal("50.00"), "Yape", "Obs", null));
     }
 
+    /**
+     * Caso de prueba: CP-PAGO-11 [H06]: registrarSolicitud rechaza monto <= 0 y fuerza idSolicitud = 0.
+     */
     @Test
     @DisplayName("CP-PAGO-11 [H06]: registrarSolicitud rechaza monto <= 0 y fuerza idSolicitud = 0")
     void testRegistrarSolicitud_MontoPositivoYResetId() {
@@ -229,6 +278,9 @@ public class SolicitudPagoServiceTest {
         assertEquals("Pendiente", guardada.getEstado());
     }
 
+    /**
+     * Caso de prueba: CP-PAGO-12 [H20]: Error al reactivar estudiante propaga excepción para rollback transaccional.
+     */
     @Test
     @DisplayName("CP-PAGO-12 [H20]: Error al reactivar estudiante propaga excepción para rollback transaccional")
     void testAprobarSolicitud_PropagaExcepcionParaRollback() {

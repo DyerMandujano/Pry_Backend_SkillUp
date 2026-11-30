@@ -29,27 +29,42 @@ import com.skillup.api.rest.repository.MatriculaRepository;
 import com.skillup.api.rest.repository.PersonaRepository;
 import com.skillup.api.rest.repository.ReseniaCursoRepository;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Resenia Curso Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class ReseniaCursoServiceTest {
 
+    /** Dependencia o dato de prueba para resenia curso repository. */
     @Mock
     private ReseniaCursoRepository reseniaCursoRepository;
 
+    /** Dependencia o dato de prueba para matricula repository. */
     @Mock
     private MatriculaRepository matriculaRepository;
 
+    /** Dependencia o dato de prueba para estudiante repository. */
     @Mock
     private EstudianteRepository estudianteRepository;
 
+    /** Dependencia o dato de prueba para persona repository. */
     @Mock
     private PersonaRepository personaRepository;
 
+    /** Dependencia o dato de prueba para resenia curso service. */
     @InjectMocks
     private ReseniaCursoService reseniaCursoService;
 
+    /** Dependencia o dato de prueba para estudiante mock. */
     private Estudiante estudianteMock;
+    /** Dependencia o dato de prueba para persona mock. */
     private Persona personaMock;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         estudianteMock = new Estudiante();
@@ -62,6 +77,9 @@ public class ReseniaCursoServiceTest {
         personaMock.setApellidos("Pérez");
     }
 
+    /**
+     * Caso de prueba: HU20 - Escenario 1: Estudiante matriculado publica reseña con 5 estrellas exitosamente.
+     */
     @Test
     @DisplayName("HU20 - Escenario 1: Estudiante matriculado publica reseña con 5 estrellas exitosamente")
     void testRegistrarResenia_Exitoso() {
@@ -84,6 +102,9 @@ public class ReseniaCursoServiceTest {
         verify(reseniaCursoRepository).save(any(ReseniaCurso.class));
     }
 
+    /**
+     * Caso de prueba: HU20 - Escenario 2: Intento de registro sin calificación o fuera de rango (1-5) es rechazado.
+     */
     @Test
     @DisplayName("HU20 - Escenario 2: Intento de registro sin calificación o fuera de rango (1-5) es rechazado")
     void testRegistrarResenia_SinCalificacion() {
@@ -102,6 +123,9 @@ public class ReseniaCursoServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: HU20 - Escenario 3: Estudiante sin matrícula intenta comentar y es bloqueado.
+     */
     @Test
     @DisplayName("HU20 - Escenario 3: Estudiante sin matrícula intenta comentar y es bloqueado")
     void testRegistrarResenia_SinMatricula() {

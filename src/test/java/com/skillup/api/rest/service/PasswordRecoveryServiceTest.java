@@ -45,36 +45,56 @@ import jakarta.persistence.ParameterMode;
 import jakarta.persistence.StoredProcedureQuery;
 import jakarta.persistence.TypedQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Password Recovery Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class PasswordRecoveryServiceTest {
 
+    /** Dependencia o dato de prueba para correo recuperacion repository. */
     @Mock
     private CorreoRecuperacionRepository correoRecuperacionRepository;
 
+    /** Dependencia o dato de prueba para token repository. */
     @Mock
     private TokenRecuperacionPasswordRepository tokenRepository;
 
+    /** Dependencia o dato de prueba para email notification service. */
     @Mock
     private EmailNotificationService emailNotificationService;
 
+    /** Dependencia o dato de prueba para rsa crypto service. */
     @Spy
     private RsaCryptoService rsaCryptoService = new RsaCryptoService();
 
+    /** Dependencia o dato de prueba para usuario repository. */
     @Mock
     private UsuarioRepository usuarioRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para password recovery service. */
     @InjectMocks
     private PasswordRecoveryService passwordRecoveryService;
 
+    /** Dependencia o dato de prueba para usuario prueba. */
     private Usuario usuarioPrueba;
+    /** Dependencia o dato de prueba para correo prueba. */
     private CorreoRecuperacion correoPrueba;
 
+    /**
+     * Prueba unitaria: Cifra.
+     * @param clavePlana parámetro de entrada (clave plana).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     private String cifrar(String clavePlana) {
         return rsaCryptoService.encryptPasswordForTest(
                 clavePlana,
@@ -83,6 +103,9 @@ public class PasswordRecoveryServiceTest {
         );
     }
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         usuarioPrueba = new Usuario();
@@ -100,6 +123,10 @@ public class PasswordRecoveryServiceTest {
         lenient().when(emailNotificationService.isConfigured()).thenReturn(true);
     }
 
+    /**
+     * Prueba unitaria: stub usuario query.
+     * @param resultado parámetro de entrada (resultado).
+     */
     @SuppressWarnings("unchecked")
     private void stubUsuarioQuery(List<Usuario> resultado) {
         TypedQuery<Usuario> q = org.mockito.Mockito.mock(TypedQuery.class);
@@ -110,6 +137,9 @@ public class PasswordRecoveryServiceTest {
         when(q.getResultList()).thenReturn(resultado);
     }
 
+    /**
+     * Caso de prueba: MAIL-01 [H11]: Solicitud devuelve respuesta genérica idéntica y guarda OTP hasheado con salt.
+     */
     @Test
     @DisplayName("MAIL-01 [H11]: Solicitud devuelve respuesta genérica idéntica y guarda OTP hasheado con salt")
     void testSolicitarCodigo_AntiEnumeracionYHashOtp() {
@@ -141,6 +171,9 @@ public class PasswordRecoveryServiceTest {
         assertEquals(respExistente, respInexistente);
     }
 
+    /**
+     * Caso de prueba: MAIL-02: Falla cerrada si el servicio de correo no está configurado.
+     */
     @Test
     @DisplayName("MAIL-02: Falla cerrada si el servicio de correo no está configurado")
     void testSolicitarCodigo_FallaCerradaSinConfiguracion() {
@@ -151,6 +184,9 @@ public class PasswordRecoveryServiceTest {
         verify(emailNotificationService, never()).enviarCodigoRecuperacion(anyString(), anyString(), anyInt());
     }
 
+    /**
+     * Caso de prueba: MAIL-03: Rate limit aplica cooldown de 60s para solicitudes repetidas.
+     */
     @Test
     @DisplayName("MAIL-03: Rate limit aplica cooldown de 60s para solicitudes repetidas")
     void testSolicitarCodigo_RateLimitCooldown() {
@@ -162,6 +198,9 @@ public class PasswordRecoveryServiceTest {
         assertTrue(ex.getRetryAfterSeconds() > 0 && ex.getRetryAfterSeconds() <= 60);
     }
 
+    /**
+     * Caso de prueba: MAIL-04 [H03]: OTP incorrecto incrementa intentos y revoca token al 5to fallo.
+     */
     @Test
     @DisplayName("MAIL-04 [H03]: OTP incorrecto incrementa intentos y revoca token al 5to fallo")
     void testRestablecerConOtp_InvalidoIncrementaIntentosYRevoca() {
@@ -193,6 +232,9 @@ public class PasswordRecoveryServiceTest {
         verify(entityManager, never()).createStoredProcedureQuery("dbo.SP_ActualizarPassword");
     }
 
+    /**
+     * Caso de prueba: MAIL-05: OTP expirado es rechazado y marcado como usado.
+     */
     @Test
     @DisplayName("MAIL-05: OTP expirado es rechazado y marcado como usado")
     void testRestablecerConOtp_ExpiradoRechazado() {
@@ -218,6 +260,9 @@ public class PasswordRecoveryServiceTest {
         verify(entityManager, never()).createStoredProcedureQuery("dbo.SP_ActualizarPassword");
     }
 
+    /**
+     * Caso de prueba: MAIL-06 [H03/H04/H12]: OTP válido y clave RSA-OAEP guardan hash BCrypt directo y limpian bloqueo.
+     */
     @Test
     @DisplayName("MAIL-06 [H03/H04/H12]: OTP válido y clave RSA-OAEP guardan hash BCrypt directo y limpian bloqueo")
     void testRestablecerConOtp_Exitoso() {
@@ -255,6 +300,9 @@ public class PasswordRecoveryServiceTest {
         verify(usuarioRepository).save(usuarioPrueba);
     }
 
+    /**
+     * Caso de prueba: MAIL-07: verificarCodigoOtp valida OTP sin consumirlo y rechaza códigos incorrectos.
+     */
     @Test
     @DisplayName("MAIL-07: verificarCodigoOtp valida OTP sin consumirlo y rechaza códigos incorrectos")
     void testVerificarCodigoOtp_SinConsumirYRechazoInvalido() {

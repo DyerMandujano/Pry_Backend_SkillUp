@@ -31,33 +31,52 @@ import com.skillup.api.rest.repository.MatriculaRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Admin Matricula Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class AdminMatriculaServiceTest {
 
+    /** Dependencia o dato de prueba para matricula repository. */
     @Mock
     private MatriculaRepository matriculaRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para matricula query. */
     @Mock
     private TypedQuery<Matricula> matriculaQuery;
 
+    /** Dependencia o dato de prueba para usuario query. */
     @Mock
     private TypedQuery<Usuario> usuarioQuery;
 
+    /** Dependencia o dato de prueba para total lecciones query. */
     @Mock
     private TypedQuery<Long> totalLeccionesQuery;
 
+    /** Dependencia o dato de prueba para admin matricula service. */
     @InjectMocks
     private AdminMatriculaService adminMatriculaService;
 
+    /** Dependencia o dato de prueba para matricula. */
     private Matricula matricula;
+    /** Dependencia o dato de prueba para curso. */
     private Curso curso;
+    /** Dependencia o dato de prueba para estudiante. */
     private Estudiante estudiante;
+    /** Dependencia o dato de prueba para persona. */
     private Persona persona;
+    /** Dependencia o dato de prueba para usuario. */
     private Usuario usuario;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         matricula = new Matricula();
@@ -85,6 +104,9 @@ public class AdminMatriculaServiceTest {
         usuario.setUsername("juanperez");
     }
 
+    /**
+     * Caso de prueba: CP-ADM-MAT-01: Listar seguimiento de matrículas mapea datos de estudiante y curso.
+     */
     @Test
     @DisplayName("CP-ADM-MAT-01: Listar seguimiento de matrículas mapea datos de estudiante y curso")
     void testListarMatriculasSeguimiento_SinFiltro() {
@@ -112,6 +134,9 @@ public class AdminMatriculaServiceTest {
         assertEquals("Activo", resultado.get(0).getEstadoDescripcion());
     }
 
+    /**
+     * Caso de prueba: CP-ADM-MAT-02: Filtro por texto excluye matrículas que no coinciden con la búsqueda.
+     */
     @Test
     @DisplayName("CP-ADM-MAT-02: Filtro por texto excluye matrículas que no coinciden con la búsqueda")
     void testListarMatriculasSeguimiento_ConFiltroNoCoincidente() {
@@ -134,6 +159,9 @@ public class AdminMatriculaServiceTest {
         assertEquals(0, resultado.size());
     }
 
+    /**
+     * Caso de prueba: CP-ADM-MAT-03: Matrícula finalizada (estado 2) calcula avance al 100%.
+     */
     @Test
     @DisplayName("CP-ADM-MAT-03: Matrícula finalizada (estado 2) calcula avance al 100%")
     void testListarMatriculasSeguimiento_EstadoFinalizado() {
@@ -160,6 +188,9 @@ public class AdminMatriculaServiceTest {
         assertEquals(100, resultado.get(0).getPorcentajeAvance());
     }
 
+    /**
+     * Caso de prueba: CP-ADM-MAT-04: Reutiliza caché por curso y estudiante evitando consultas repetidas.
+     */
     @Test
     @DisplayName("CP-ADM-MAT-04: Reutiliza caché por curso y estudiante evitando consultas repetidas")
     void testListarMatriculasSeguimiento_EvitaConsultasRepetidas() {

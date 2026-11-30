@@ -22,21 +22,33 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.ParameterMode;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Evaluacion Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class EvaluacionServiceTest {
 
+    /** Dependencia o dato de prueba para evaluacion repository. */
     @Mock
     private EvaluacionRepository evaluacionRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para evaluacion service. */
     @InjectMocks
     private EvaluacionService evaluacionService;
 
+    /**
+     * Caso de prueba: CP-EVAL-TITULO-01: Mostrar título evaluación por sección ejecuta SP_MostrarTituloEval.
+     */
     @Test
     @DisplayName("CP-EVAL-TITULO-01: Mostrar título evaluación por sección ejecuta SP_MostrarTituloEval")
     @SuppressWarnings("unchecked")

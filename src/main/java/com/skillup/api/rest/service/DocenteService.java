@@ -15,9 +15,15 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Docente Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class DocenteService {
 
+    /** Referencia configurada para docente repository. */
     @Autowired
     private DocenteRepository docenteRepository;
     
@@ -25,6 +31,7 @@ public class DocenteService {
     @Autowired
     private PersonaRepository personaRepository;
 
+    /** Referencia configurada para usuario repository. */
     @Autowired
     private UsuarioRepository usuarioRepository;
     // ------------------------------------
@@ -33,16 +40,30 @@ public class DocenteService {
     private EntityManager entityManager;
 
 
+    /**
+     * Obtiene docente.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code Docente} producido por la operación.
+     */
     public Docente obtenerDocente(int idDocente) {
         Docente docente = entityManager.find(Docente.class, idDocente);
         
         if (docente == null) {
+            /**
+             * Runtime exception.
+             * @param idDocente parámetro de entrada (id docente).
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Docente no encontrado con ID: " + idDocente);
         }
         return docente;
     }
     
 
+    /**
+     * Lista todos docentes.
+     * @return resultado de tipo {@code List<Docente>} producido por la operación.
+     */
     public List<Docente> listarTodosDocentes() {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery(
             "dbo.SP_ListarDocente", 

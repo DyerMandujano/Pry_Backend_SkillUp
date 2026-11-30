@@ -21,18 +21,29 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.ParameterMode;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Docente Dashboard Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class DocenteDashboardServiceTest {
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para docente dashboard service. */
     @InjectMocks
     private DocenteDashboardService docenteDashboardService;
 
+    /**
+     * Caso de prueba: CP-DASHBOARD-01: getCertificadosPorCurso delega a SP_Dashboard_CertificadosPorCurso.
+     */
     @Test
     @DisplayName("CP-DASHBOARD-01: getCertificadosPorCurso delega a SP_Dashboard_CertificadosPorCurso")
     @SuppressWarnings("unchecked")
@@ -54,6 +65,9 @@ public class DocenteDashboardServiceTest {
         verify(storedProcedureQuery).setParameter("idDocente", 5);
     }
 
+    /**
+     * Caso de prueba: CP-DASHBOARD-02: getRankingCursos delega a SP_Dashboard_RankingCursos.
+     */
     @Test
     @DisplayName("CP-DASHBOARD-02: getRankingCursos delega a SP_Dashboard_RankingCursos")
     @SuppressWarnings("unchecked")
@@ -75,6 +89,9 @@ public class DocenteDashboardServiceTest {
         verify(storedProcedureQuery).setParameter("idDocente", 5);
     }
 
+    /**
+     * Caso de prueba: CP-DASHBOARD-03: getTendenciaCertificados delega a SP_Dashboard_TendenciaCertificados.
+     */
     @Test
     @DisplayName("CP-DASHBOARD-03: getTendenciaCertificados delega a SP_Dashboard_TendenciaCertificados")
     @SuppressWarnings("unchecked")
@@ -90,6 +107,9 @@ public class DocenteDashboardServiceTest {
         verify(storedProcedureQuery).setParameter("idDocente", 5);
     }
 
+    /**
+     * Caso de prueba: CP-DASHBOARD-04: getTendenciaMatriculas delega a SP_Dashboard_TendenciaMatriculas.
+     */
     @Test
     @DisplayName("CP-DASHBOARD-04: getTendenciaMatriculas delega a SP_Dashboard_TendenciaMatriculas")
     @SuppressWarnings("unchecked")
@@ -105,6 +125,9 @@ public class DocenteDashboardServiceTest {
         verify(storedProcedureQuery).setParameter("idDocente", 5);
     }
 
+    /**
+     * Caso de prueba: CP-DASHBOARD-05: getEstudiantesPorCurso delega a SP_Dashboard_EstudiantesPorCurso.
+     */
     @Test
     @DisplayName("CP-DASHBOARD-05: getEstudiantesPorCurso delega a SP_Dashboard_EstudiantesPorCurso")
     @SuppressWarnings("unchecked")

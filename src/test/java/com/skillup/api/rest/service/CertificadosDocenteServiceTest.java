@@ -18,15 +18,25 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.skillup.api.rest.dtos.CertificacionDocenteDTO;
 import com.skillup.api.rest.repository.CertificadosDocenteRepository;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Certificados Docente Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class CertificadosDocenteServiceTest {
 
+    /** Dependencia o dato de prueba para certificados docente repository. */
     @Mock
     private CertificadosDocenteRepository certificadosDocenteRepository;
 
+    /** Dependencia o dato de prueba para certificados docente service. */
     @InjectMocks
     private CertificadosDocenteService certificadosDocenteService;
 
+    /**
+     * Caso de prueba: CP-CERT-DOC-01: Listar certificados por docente retorna certificados emitidos.
+     */
     @Test
     @DisplayName("CP-CERT-DOC-01: Listar certificados por docente retorna certificados emitidos")
     void testListarPorDocente_Exitoso() {
@@ -47,6 +57,9 @@ public class CertificadosDocenteServiceTest {
         verify(certificadosDocenteRepository).listarCertificadosPorDocente(5);
     }
 
+    /**
+     * Caso de prueba: CP-CERT-DOC-02: Listar certificados de docente sin alumnos certificados retorna lista vacía.
+     */
     @Test
     @DisplayName("CP-CERT-DOC-02: Listar certificados de docente sin alumnos certificados retorna lista vacía")
     void testListarPorDocente_Vacio() {

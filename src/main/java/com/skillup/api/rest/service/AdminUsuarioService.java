@@ -21,20 +21,35 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Admin Usuario Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class AdminUsuarioService {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(AdminUsuarioService.class);
 
+    /** Referencia configurada para usuario repository. */
     @Autowired
     private UsuarioRepository usuarioRepository;
 
+    /** Referencia configurada para persona repository. */
     @Autowired
     private PersonaRepository personaRepository;
 
+    /** Referencia configurada para entity manager. */
     @PersistenceContext
     private EntityManager entityManager;
 
+    /**
+     * Lista usuarios.
+     * @param rolFiltro parámetro de entrada (rol filtro).
+     * @param buscar parámetro de entrada (Busca).
+     * @return resultado de tipo {@code List<UsuarioAdminDTO>} producido por la operación.
+     */
     public List<UsuarioAdminDTO> listarUsuarios(String rolFiltro, String buscar) {
         StringBuilder jpql = new StringBuilder("SELECT u FROM Usuario u WHERE LOWER(u.rol) != 'admin' ");
 
@@ -95,6 +110,12 @@ public class AdminUsuarioService {
         return resultado;
     }
 
+    /**
+     * Cambiar estado usuario.
+     * @param idUsuario parámetro de entrada (id usuario).
+     * @param nuevoEstado parámetro de entrada (nuevo estado).
+     * @return resultado de tipo {@code UsuarioAdminDTO} producido por la operación.
+     */
     @Transactional
     public UsuarioAdminDTO cambiarEstadoUsuario(int idUsuario, int nuevoEstado) {
         if (nuevoEstado != 0 && nuevoEstado != 1) {
@@ -105,6 +126,10 @@ public class AdminUsuarioService {
             .orElseThrow(() -> new RuntimeException("No se encontró el usuario con ID: " + idUsuario));
 
         if ("admin".equalsIgnoreCase(usuario.getRol())) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La cuenta de administrador principal no puede ser desactivada.");
         }
 

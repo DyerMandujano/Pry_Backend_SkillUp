@@ -11,10 +11,16 @@ import org.springframework.web.bind.annotation.RestController;
 import com.skillup.api.rest.dtos.CertificacionDocenteDTO;
 import com.skillup.api.rest.service.CertificadosDocenteService;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Certificados Docente Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/certificados")
 public class CertificadosDocenteController {
 
+    /** Referencia configurada para certificados docente service. */
 	@Autowired
     private CertificadosDocenteService certificadosDocenteService;
 

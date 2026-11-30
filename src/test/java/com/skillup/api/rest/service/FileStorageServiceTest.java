@@ -24,15 +24,25 @@ import org.springframework.mock.web.MockMultipartFile;
 import com.skillup.api.rest.model.ArchivoAlmacenado;
 import com.skillup.api.rest.repository.ArchivoAlmacenadoRepository;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de File Storage Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class FileStorageServiceTest {
 
+    /** Dependencia o dato de prueba para archivo repository. */
     @Mock
     private ArchivoAlmacenadoRepository archivoRepository;
 
+    /** Dependencia o dato de prueba para file storage service. */
     @InjectMocks
     private FileStorageService fileStorageService;
 
+    /**
+     * Caso de prueba: STORAGE-01: Guarda archivo PDF en BD con nombre sanitizado y Content-Type correcto.
+     */
     @Test
     @DisplayName("STORAGE-01: Guarda archivo PDF en BD con nombre sanitizado y Content-Type correcto")
     void testGuardarPdfExitoso() throws Exception {
@@ -52,6 +62,9 @@ public class FileStorageServiceTest {
         assertArrayEquals(contenido, captor.getValue().getDatos());
     }
 
+    /**
+     * Caso de prueba: STORAGE-02: Detecta correctamente Content-Type para Word (.docx), Excel (.xlsx), PNG y VTT.
+     */
     @Test
     @DisplayName("STORAGE-02: Detecta correctamente Content-Type para Word (.docx), Excel (.xlsx), PNG y VTT")
     void testResolverContentTypes() {
@@ -65,6 +78,9 @@ public class FileStorageServiceTest {
         assertEquals("text/vtt; charset=UTF-8", fileStorageService.resolverContentType("sub.vtt", null));
     }
 
+    /**
+     * Caso de prueba: STORAGE-03: Previene Path Traversal al sanitizar nombres de archivo.
+     */
     @Test
     @DisplayName("STORAGE-03: Previene Path Traversal al sanitizar nombres de archivo")
     void testSanitizarPathTraversal() {
@@ -72,6 +88,9 @@ public class FileStorageServiceTest {
         assertEquals("mi_archivo.png", safe);
     }
 
+    /**
+     * Caso de prueba: STORAGE-04: Rechaza archivo vacío.
+     */
     @Test
     @DisplayName("STORAGE-04: Rechaza archivo vacío")
     void testRechazarArchivoVacio() {
@@ -79,6 +98,9 @@ public class FileStorageServiceTest {
         assertThrows(IllegalArgumentException.class, () -> fileStorageService.guardarArchivo(empty, "vacio.pdf"));
     }
 
+    /**
+     * Caso de prueba: STORAGE-05: Recupera archivo almacenado desde repositorio por nombre.
+     */
     @Test
     @DisplayName("STORAGE-05: Recupera archivo almacenado desde repositorio por nombre")
     void testObtenerArchivo() {
@@ -94,6 +116,9 @@ public class FileStorageServiceTest {
         assertEquals("image/jpeg", result.get().getContentType());
     }
 
+    /**
+     * Caso de prueba: STORAGE-06: Subir archivo con nombre existente NO sobrescribe el original sino que genera nombre único.
+     */
     @Test
     @DisplayName("STORAGE-06: Subir archivo con nombre existente NO sobrescribe el original sino que genera nombre único")
     void testNoSobrescribirArchivoExistente() throws Exception {
@@ -118,6 +143,9 @@ public class FileStorageServiceTest {
         assertEquals(nombreGuardado, captor.getValue().getNombreArchivo());
     }
 
+    /**
+     * Caso de prueba: STORAGE-07: Rechaza extensiones peligrosas o no permitidas (.html, .svg, .exe).
+     */
     @Test
     @DisplayName("STORAGE-07: Rechaza extensiones peligrosas o no permitidas (.html, .svg, .exe)")
     void testRechazarExtensionesPeligrosas() {
@@ -130,6 +158,9 @@ public class FileStorageServiceTest {
         assertThrows(IllegalArgumentException.class, () -> fileStorageService.guardarArchivo(exeFile, "payload.exe"));
     }
 
+    /**
+     * Caso de prueba: STORAGE-08 [H08]: Colisión de nombre en comprobante conserva el prefijo pago_.
+     */
     @Test
     @DisplayName("STORAGE-08 [H08]: Colisión de nombre en comprobante conserva el prefijo pago_")
     void testColisionComprobanteConservaPrefijoPago() throws Exception {

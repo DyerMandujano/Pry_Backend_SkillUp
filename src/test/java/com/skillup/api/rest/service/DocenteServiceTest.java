@@ -23,23 +23,36 @@ import com.skillup.api.rest.repository.DocenteRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Docente Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class DocenteServiceTest {
 
+    /** Dependencia o dato de prueba para docente repository. */
     @Mock
     private DocenteRepository docenteRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para docente service. */
     @InjectMocks
     private DocenteService docenteService;
 
+    /** Dependencia o dato de prueba para docente prueba. */
     private Docente docentePrueba;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         docentePrueba = new Docente();
@@ -50,6 +63,9 @@ public class DocenteServiceTest {
         docentePrueba.setEstado(1);
     }
 
+    /**
+     * Caso de prueba: CP-DOCENTE-01: Obtener docente por ID existente retorna la entidad correspondiente.
+     */
     @Test
     @DisplayName("CP-DOCENTE-01: Obtener docente por ID existente retorna la entidad correspondiente")
     void testObtenerDocente_Existente() {
@@ -63,6 +79,9 @@ public class DocenteServiceTest {
         verify(entityManager).find(Docente.class, 2);
     }
 
+    /**
+     * Caso de prueba: CP-DOCENTE-02 [Negativo]: Obtener docente inexistente arroja RuntimeException.
+     */
     @Test
     @DisplayName("CP-DOCENTE-02 [Negativo]: Obtener docente inexistente arroja RuntimeException")
     void testObtenerDocente_NoExiste() {
@@ -76,6 +95,9 @@ public class DocenteServiceTest {
         verify(entityManager).find(Docente.class, 99);
     }
 
+    /**
+     * Caso de prueba: CP-DOCENTE-03: Listar todos los docentes ejecuta SP dbo.SP_ListarDocente.
+     */
     @Test
     @DisplayName("CP-DOCENTE-03: Listar todos los docentes ejecuta SP dbo.SP_ListarDocente")
     @SuppressWarnings("unchecked")

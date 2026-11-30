@@ -19,18 +19,26 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Usuario Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class UsuarioService {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(UsuarioService.class);
 
     //TODO RELACIONADO CON PERSONA USUARIO
     @Autowired
     private PersonaRepository personaRepository;
 
+    /** Referencia configurada para password recovery service. */
     @Autowired(required = false)
     private PasswordRecoveryService passwordRecoveryService;
 
+    /** Referencia configurada para entity manager. */
     @PersistenceContext
     private EntityManager entityManager;
     
@@ -52,6 +60,11 @@ public class UsuarioService {
             List<Persona> results = query.getResultList();
             
             if (results.isEmpty()) {
+                /**
+                 * Runtime exception.
+                 * @param idPersona parámetro de entrada (id persona).
+                 * @return resultado de tipo {@code throw new} producido por la operación.
+                 */
                 throw new RuntimeException("No se encontró el perfil para el ID " + idPersona);
             }
             // 4. Devolver el primer resultado de la lista
@@ -71,13 +84,26 @@ public class UsuarioService {
         }
     }
 
+    /**
+     * Actualiza perfil.
+     * @param idPersona parámetro de entrada (id persona).
+     * @param datosNuevos parámetro de entrada (datos nuevos).
+     */
     public void actualizarPerfil(int idPersona, Persona datosNuevos) {
         
         if (datosNuevos.getNombres() == null || datosNuevos.getNombres().trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El nombre no puede estar vacío");
         }
 
         if (datosNuevos.getApellidos() == null || datosNuevos.getApellidos().trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Los apellidos son obligatorios y no pueden estar vacíos");
         }
 
@@ -85,6 +111,11 @@ public class UsuarioService {
             LocalDate fechaNac = new java.sql.Date(datosNuevos.getFechaDeNacimiento().getTime()).toLocalDate();
             LocalDate hoy = LocalDate.now();
             if (fechaNac.isAfter(hoy) || Period.between(fechaNac, hoy).getYears() < 12) {
+                /**
+                 * Runtime exception.
+                 * @param futura parámetro de entrada (futura).
+                 * @return resultado de tipo {@code throw new} producido por la operación.
+                 */
                 throw new RuntimeException("La fecha de nacimiento no puede ser la fecha actual ni una fecha futura, y debe tener al menos 12 años de edad.");
             }
         }
@@ -100,6 +131,10 @@ public class UsuarioService {
         }
 
         if (dni == null || dni.isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El DNI es obligatorio y no puede estar vacío");
         }
         
@@ -139,9 +174,18 @@ public class UsuarioService {
                 t = t.getCause();
             }
             if (err.contains("CK_Persona_FechaNacimiento")) {
+                /**
+                 * Runtime exception.
+                 * @param futura parámetro de entrada (futura).
+                 * @return resultado de tipo {@code throw new} producido por la operación.
+                 */
                 throw new RuntimeException("La fecha de nacimiento no puede ser la fecha actual ni una fecha futura, y debe tener al menos 12 años de edad.");
             }
             if (err.contains("CK_Persona_NoVacio")) {
+                /**
+                 * Runtime exception.
+                 * @return resultado de tipo {@code throw new} producido por la operación.
+                 */
                 throw new RuntimeException("Los nombres y apellidos son obligatorios y no pueden estar vacíos.");
             }
             log.error("Error al actualizar perfil para idPersona={}: {}", idPersona, err);
@@ -153,6 +197,10 @@ public class UsuarioService {
         }
     }
     
+    /**
+     * Lista todas las personas.
+     * @return resultado de tipo {@code List<Persona>} producido por la operación.
+     */
     public List<Persona> listarTodasLasPersonas() {
         
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery(

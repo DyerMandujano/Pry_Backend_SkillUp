@@ -11,11 +11,17 @@ import org.springframework.web.bind.annotation.RestController;
 import com.skillup.api.rest.model.DocenteC;
 import com.skillup.api.rest.service.DocenteCService;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Docente CController en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/docentess")
 public class DocenteCController {
 
 	
+    /** Referencia configurada para docente cservice. */
 	@Autowired
     private DocenteCService docenteCService;
 

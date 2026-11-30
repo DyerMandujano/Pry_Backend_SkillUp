@@ -27,22 +27,36 @@ import com.skillup.api.rest.dtos.SolicitudPagoResponseDTO;
 import com.skillup.api.rest.model.SolicitudPago;
 import com.skillup.api.rest.service.SolicitudPagoService;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Solicitud Pago Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class SolicitudPagoControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para solicitud pago service. */
     @Mock
     private SolicitudPagoService solicitudPagoService;
 
+    /** Dependencia o dato de prueba para solicitud pago controller. */
     @InjectMocks
     private SolicitudPagoController solicitudPagoController;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(solicitudPagoController).build();
     }
 
+    /**
+     * Caso de prueba: REST-PAGO-01: POST /api/solicitudes-pago/subir registra solicitud y retorna 201 Created.
+     */
     @Test
     @DisplayName("REST-PAGO-01: POST /api/solicitudes-pago/subir registra solicitud y retorna 201 Created")
     void testRegistrarSolicitudConComprobante_Exitoso() throws Exception {
@@ -73,6 +87,9 @@ public class SolicitudPagoControllerTest {
                 .andExpect(jsonPath("$.num_operacion").value("OP-778899"));
     }
 
+    /**
+     * Caso de prueba: REST-PAGO-02: GET /api/solicitudes-pago/estudiante/{id} retorna historial de solicitudes.
+     */
     @Test
     @DisplayName("REST-PAGO-02: GET /api/solicitudes-pago/estudiante/{id} retorna historial de solicitudes")
     void testListarPorEstudiante() throws Exception {

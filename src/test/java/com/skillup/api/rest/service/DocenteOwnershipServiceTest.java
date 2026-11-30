@@ -30,34 +30,52 @@ import com.skillup.api.rest.repository.PreguntaEvaluacionRepository;
 import com.skillup.api.rest.repository.SeccionRepository;
 import com.skillup.api.rest.service.JwtTokenService.JwtClaims;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Docente Ownership Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class DocenteOwnershipServiceTest {
 
+    /** Dependencia o dato de prueba para curso repository. */
     @Mock
     private CursoRepository cursoRepository;
 
+    /** Dependencia o dato de prueba para seccion repository. */
     @Mock
     private SeccionRepository seccionRepository;
 
+    /** Dependencia o dato de prueba para leccion repository. */
     @Mock
     private LeccionReporsitory leccionRepository;
 
+    /** Dependencia o dato de prueba para evaluacion repository. */
     @Mock
     private EvaluacionRepository evaluacionRepository;
 
+    /** Dependencia o dato de prueba para pregunta evaluacion repository. */
     @Mock
     private PreguntaEvaluacionRepository preguntaEvaluacionRepository;
 
+    /** Dependencia o dato de prueba para opcion pregunta repository. */
     @Mock
     private OpcionPreguntaRepository opcionPreguntaRepository;
 
+    /** Dependencia o dato de prueba para ownership service. */
     @InjectMocks
     private DocenteOwnershipService ownershipService;
 
+    /** Dependencia o dato de prueba para req docente10. */
     private MockHttpServletRequest reqDocente10;
+    /** Dependencia o dato de prueba para req docente20. */
     private MockHttpServletRequest reqDocente20;
+    /** Dependencia o dato de prueba para req admin. */
     private MockHttpServletRequest reqAdmin;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         reqDocente10 = new MockHttpServletRequest();
@@ -73,6 +91,9 @@ public class DocenteOwnershipServiceTest {
                 new JwtClaims(3, 300, "admin@skillup.edu.pe", "admin", null, 9999999999L));
     }
 
+    /**
+     * Caso de prueba: OWN-01: Docente solo tiene acceso a sus propios cursos; otro docente es denegado y admin pasa.
+     */
     @Test
     @DisplayName("OWN-01: Docente solo tiene acceso a sus propios cursos; otro docente es denegado y admin pasa")
     void testAccesoACurso() {
@@ -87,6 +108,9 @@ public class DocenteOwnershipServiceTest {
         assertTrue(ownershipService.tieneAccesoACurso(reqAdmin, 50));
     }
 
+    /**
+     * Caso de prueba: OWN-02: Valida cadena completa Opcion -> Pregunta -> Evaluacion -> Seccion -> Curso.
+     */
     @Test
     @DisplayName("OWN-02: Valida cadena completa Opcion -> Pregunta -> Evaluacion -> Seccion -> Curso")
     void testCadenaCompletaDePropiedad() {

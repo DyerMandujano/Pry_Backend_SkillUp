@@ -33,41 +33,70 @@ import jakarta.servlet.http.HttpServletResponse;
 @Order(Ordered.HIGHEST_PRECEDENCE + 2)
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(JwtAuthFilter.class);
 
+    /** Referencia configurada para attr jwt claims. */
     public static final String ATTR_JWT_CLAIMS = "jwtClaims";
 
+    /** Referencia configurada para pat upload pago. */
     private static final Pattern PAT_UPLOAD_PAGO = Pattern.compile("^/uploads/(?:[a-f0-9]{8}_)?pago_.+", Pattern.CASE_INSENSITIVE);
 
+    /** Referencia configurada para pat cursos id. */
     private static final Pattern PAT_CURSOS_ID = Pattern.compile("^/api/cursos/(\\d+)$");
+    /** Referencia configurada para pat cursos resenias. */
     private static final Pattern PAT_CURSOS_RESENIAS = Pattern.compile("^/api/cursos/(\\d+)/resenias$");
+    /** Referencia configurada para pat cursos docente. */
     private static final Pattern PAT_CURSOS_DOCENTE = Pattern.compile("^/api/cursos/docente/(\\d+)$");
+    /** Referencia configurada para pat cursos mat est. */
     private static final Pattern PAT_CURSOS_MAT_EST = Pattern.compile("^/api/cursos/matricula/estudiante/(\\d+)$");
+    /** Referencia configurada para pat cursos nomat est. */
     private static final Pattern PAT_CURSOS_NOMAT_EST = Pattern.compile("^/api/cursos/no-matricula/(\\d+)$");
 
+    /** Referencia configurada para pat secciones curso. */
     private static final Pattern PAT_SECCIONES_CURSO = Pattern.compile("^/api/secciones/curso/(\\d+)$");
+    /** Referencia configurada para pat secciones curso ac. */
     private static final Pattern PAT_SECCIONES_CURSO_AC = Pattern.compile("^/api/secciones/cursoAC/(\\d+)$");
+    /** Referencia configurada para pat secciones id. */
     private static final Pattern PAT_SECCIONES_ID = Pattern.compile("^/api/secciones/seccion/(\\d+)$");
 
+    /** Referencia configurada para pat lecciones seccion. */
     private static final Pattern PAT_LECCIONES_SECCION = Pattern.compile("^/api/lecciones/seccion/(\\d+)$");
+    /** Referencia configurada para pat lecciones id. */
     private static final Pattern PAT_LECCIONES_ID = Pattern.compile("^/api/lecciones/(\\d+)$");
+    /** Referencia configurada para pat lecciones transcripcion. */
     private static final Pattern PAT_LECCIONES_TRANSCRIPCION = Pattern.compile("^/api/lecciones/(\\d+)/transcripcion$");
 
+    /** Referencia configurada para pat docente id. */
     private static final Pattern PAT_DOCENTE_ID = Pattern.compile("^/api/docentes/(\\d+)$");
+    /** Referencia configurada para pat docente dashboard. */
     private static final Pattern PAT_DOCENTE_DASHBOARD = Pattern.compile("^/api/docente-dashboard/[^/]+/(\\d+)$");
+    /** Referencia configurada para pat cert docente. */
     private static final Pattern PAT_CERT_DOCENTE = Pattern.compile("^/api/certificados/docente/(\\d+)$");
+    /** Referencia configurada para pat cert estudiante. */
     private static final Pattern PAT_CERT_ESTUDIANTE = Pattern.compile("^/api/certificados/estudiante/(\\d+)$");
 
+    /** Referencia configurada para pat pago estudiante. */
     private static final Pattern PAT_PAGO_ESTUDIANTE = Pattern.compile("^/api/solicitudes-pago/estudiante/(\\d+)$");
+    /** Referencia configurada para pat eval estado. */
     private static final Pattern PAT_EVAL_ESTADO = Pattern.compile("^/api/evaluacion/seccion/(\\d+)/estado$");
+    /** Referencia configurada para pat eval enviar. */
     private static final Pattern PAT_EVAL_ENVIAR = Pattern.compile("^/api/evaluacion/seccion/(\\d+)/enviar$");
 
+    /** Referencia configurada para pat usuarios perfil. */
     private static final Pattern PAT_USUARIOS_PERFIL = Pattern.compile("^/api/usuarios/perfil/(\\d+)$");
+    /** Referencia configurada para pat usuarios pref a11 y. */
     private static final Pattern PAT_USUARIOS_PREF_A11Y = Pattern.compile("^/api/usuarios/(\\d+)/preferencias-accesibilidad$");
+    /** Referencia configurada para pat estudiante id. */
     private static final Pattern PAT_ESTUDIANTE_ID = Pattern.compile("^/api/estudiantes/(\\d+)$");
 
+    /** Referencia configurada para jwt token service. */
     private final JwtTokenService jwtTokenService;
 
+    /**
+     * Crea una nueva instancia de {@link JwtAuthFilter} inicializando sus dependencias o atributos.
+     * @param jwtTokenService valor de tipo {@code JwtTokenService} para inicializar jwt token service.
+     */
     @Autowired
     public JwtAuthFilter(JwtTokenService jwtTokenService) {
         this.jwtTokenService = jwtTokenService;
@@ -120,6 +149,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    /**
+     * Resolve client ip.
+     * @param request parámetro de entrada (request).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     private String resolveClientIp(HttpServletRequest request) {
         if (request == null) {
             return "unknown";
@@ -132,6 +166,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
     }
 
+    /**
+     * Extract normalized path.
+     * @param request parámetro de entrada (request).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     private String extractNormalizedPath(HttpServletRequest request) {
         String uri = request.getRequestURI();
         if (uri == null) {
@@ -147,6 +186,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return uri;
     }
 
+    /**
+     * Verifica si unprotected non api path.
+     * @param path parámetro de entrada (path).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean isUnprotectedNonApiPath(String path) {
         if (PAT_UPLOAD_PAGO.matcher(path).matches()) {
             return false;
@@ -154,6 +198,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return !path.equals("/api") && !path.startsWith("/api/");
     }
 
+    /**
+     * Verifica si public api route.
+     * @param method parámetro de entrada (method).
+     * @param path parámetro de entrada (path).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean isPublicApiRoute(String method, String path) {
         if ("GET".equals(method)) {
             if (path.equals("/api/auth/public-key")
@@ -184,6 +234,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return false;
     }
 
+    /**
+     * Has permission.
+     * @param method parámetro de entrada (method).
+     * @param path parámetro de entrada (path).
+     * @param request parámetro de entrada (request).
+     * @param claims parámetro de entrada (claims).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean hasPermission(String method, String path, HttpServletRequest request, JwtClaims claims) {
         String rol = claims.rol();
         boolean isAdmin = "admin".equals(rol);
@@ -324,6 +382,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return isAdmin || isDocente || isEstudiante;
     }
 
+    /**
+     * Matches rol id.
+     * @param claims parámetro de entrada (claims).
+     * @param rawId parámetro de entrada (raw id).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean matchesRolId(JwtClaims claims, String rawId) {
         if (claims.idRolEspecifico() == null) {
             return false;
@@ -331,6 +395,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return matchesInt(claims.idRolEspecifico(), rawId);
     }
 
+    /**
+     * Matches required query param rol id.
+     * @param request parámetro de entrada (request).
+     * @param claims parámetro de entrada (claims).
+     * @param paramName parámetro de entrada (param name).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean matchesRequiredQueryParamRolId(HttpServletRequest request, JwtClaims claims, String paramName) {
         String val = request.getParameter(paramName);
         if (val == null || val.trim().isEmpty()) {
@@ -339,6 +410,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return matchesRolId(claims, val.trim());
     }
 
+    /**
+     * Matches optional query param rol id.
+     * @param request parámetro de entrada (request).
+     * @param claims parámetro de entrada (claims).
+     * @param paramName parámetro de entrada (param name).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean matchesOptionalQueryParamRolId(HttpServletRequest request, JwtClaims claims, String paramName) {
         String val = request.getParameter(paramName);
         if (val == null || val.trim().isEmpty()) {
@@ -347,6 +425,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return matchesRolId(claims, val.trim());
     }
 
+    /**
+     * Matches int.
+     * @param expected parámetro de entrada (expected).
+     * @param rawValue parámetro de entrada (raw value).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean matchesInt(int expected, String rawValue) {
         try {
             return expected == Integer.parseInt(rawValue.trim());
@@ -355,6 +439,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
     }
 
+    /**
+     * Verifica si estudiante sin acceso.
+     * @param request parámetro de entrada (request).
+     * @param idEstudiante parámetro de entrada (id estudiante).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     public static boolean isEstudianteSinAcceso(HttpServletRequest request, Integer idEstudiante) {
         if (request == null) {
             return false;
@@ -371,6 +461,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 || !claims.idRolEspecifico().equals(idEstudiante);
     }
 
+    /**
+     * Write json error.
+     * @param response parámetro de entrada (response).
+     * @param status parámetro de entrada (status).
+     * @param message parámetro de entrada (message).
+     */
     private void writeJsonError(HttpServletResponse response, HttpStatus status, String message) throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

@@ -14,17 +14,28 @@ import org.springframework.stereotype.Service;
 @Service
 public class PasswordSecurityService {
 
+    /** Referencia configurada para max bcrypt bytes. */
     public static final int MAX_BCRYPT_BYTES = 72;
+    /** Referencia configurada para default strength. */
     private static final int DEFAULT_STRENGTH = 10;
 
+    /** Referencia configurada para pat upper. */
     private static final Pattern PAT_UPPER = Pattern.compile("[A-Z]");
+    /** Referencia configurada para pat lower. */
     private static final Pattern PAT_LOWER = Pattern.compile("[a-z]");
+    /** Referencia configurada para pat digit. */
     private static final Pattern PAT_DIGIT = Pattern.compile("[0-9]");
+    /** Referencia configurada para pat special. */
     private static final Pattern PAT_SPECIAL = Pattern.compile("[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?~`]");
 
+    /** Referencia configurada para encoder. */
     private final BCryptPasswordEncoder encoder;
+    /** Referencia configurada para dummy hash. */
     private final String dummyHash;
 
+    /**
+     * Crea una nueva instancia de {@link PasswordSecurityService} inicializando sus dependencias o atributos.
+     */
     public PasswordSecurityService() {
         this(DEFAULT_STRENGTH);
     }
@@ -41,12 +52,24 @@ public class PasswordSecurityService {
      */
     public static void validarPoliticaYLongitud(String nueva, String confirmar) {
         if (nueva == null || nueva.trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La nueva contraseña no puede estar vacía.");
         }
         if (!nueva.equals(confirmar)) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Las contraseñas no coinciden. Verifíquelas e intente nuevamente.");
         }
         if (nueva.length() < 8) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La contraseña debe tener como mínimo 8 caracteres.");
         }
         validarLongitudMaximaBytes(nueva);
@@ -60,6 +83,10 @@ public class PasswordSecurityService {
             throw new RuntimeException("La contraseña debe incluir al menos un número (0-9).");
         }
         if (!PAT_SPECIAL.matcher(nueva).find()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La contraseña debe incluir al menos un carácter especial o signo.");
         }
     }
@@ -73,6 +100,11 @@ public class PasswordSecurityService {
         }
     }
 
+    /**
+     * Verifica si es hash bcrypt.
+     * @param storedPassword parámetro de entrada (stored password).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     public boolean esHashBcrypt(String storedPassword) {
         if (storedPassword == null || storedPassword.length() < 59) {
             return false;
@@ -82,14 +114,29 @@ public class PasswordSecurityService {
                 || storedPassword.startsWith("$2y$");
     }
 
+    /**
+     * Genera el hash seguro para.
+     * @param rawPassword parámetro de entrada (raw password).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     public String hashear(String rawPassword) {
         if (rawPassword == null || rawPassword.isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La contraseña no puede estar vacía.");
         }
         validarLongitudMaximaBytes(rawPassword);
         return encoder.encode(rawPassword);
     }
 
+    /**
+     * Verifica.
+     * @param rawPassword parámetro de entrada (raw password).
+     * @param bcryptHash parámetro de entrada (bcrypt hash).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     public boolean verificar(String rawPassword, String bcryptHash) {
         if (rawPassword == null || !esHashBcrypt(bcryptHash)) {
             return false;

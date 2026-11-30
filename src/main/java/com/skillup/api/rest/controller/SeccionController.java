@@ -20,31 +20,59 @@ import com.skillup.api.rest.service.SeccionService;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Seccion Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/secciones")
 public class SeccionController {
 
+    /** Referencia configurada para seccion service. */
 	@Autowired
     private SeccionService seccionService;
 
+    /** Referencia configurada para docente ownership service. */
 	@Autowired(required = false)
     private DocenteOwnershipService docenteOwnershipService;
 
+    /**
+     * Endpoint REST: Lista por curso.
+     * @param idCurso parámetro de entrada (id curso).
+     * @return resultado de tipo {@code List<Seccion>} producido por la operación.
+     */
 	@GetMapping("/curso/{idCurso}")
     public List<Seccion> listarPorCurso(@PathVariable int idCurso) {
         return seccionService.listarSeccionesPorCurso(idCurso);
     }
 	
+    /**
+     * Endpoint REST: Lista activos por curso.
+     * @param idCurso parámetro de entrada (id curso).
+     * @return resultado de tipo {@code List<Seccion>} producido por la operación.
+     */
 	@GetMapping("/cursoAC/{idCurso}")
     public List<Seccion> listarActivosPorCurso(@PathVariable int idCurso) {
         return seccionService.listarSeccionesActivasPorCurso(idCurso);
     }
 	
+    /**
+     * Endpoint REST: Obtiene seccion por id.
+     * @param id parámetro de entrada (id).
+     * @return resultado de tipo {@code Seccion} producido por la operación.
+     */
 	@GetMapping("/seccion/{id}")
     public Seccion obtenerSeccionPorId(@PathVariable int id) {
         return seccionService.obtenerSeccionPorId(id);
     }
 	
+    /**
+     * Endpoint REST: Inserta seccion.
+     * @param seccion parámetro de entrada (seccion).
+     * @param request parámetro de entrada (request).
+     * @return resultado de tipo {@code ResponseEntity<String>} producido por la operación.
+     */
 	@PostMapping
     public ResponseEntity<String> insertarSeccion(@RequestBody Seccion seccion, HttpServletRequest request) {
         if (DocenteOwnershipService.esDocente(request)

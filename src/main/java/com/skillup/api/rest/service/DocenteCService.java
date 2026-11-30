@@ -11,9 +11,15 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Docente CService.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class DocenteCService {
 
+    /** Referencia configurada para entity manager. */
 	@PersistenceContext
     private EntityManager entityManager;
 

@@ -17,55 +17,71 @@ import jakarta.persistence.TemporalType;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Entidad JPA que mapea la tabla correspondiente a Solicitud Pago en Azure SQL.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Data
 @NoArgsConstructor
 @Entity
 @Table(name = "Solicitud_Pago")
 public class SolicitudPago {
 
+    /** Campo que almacena id solicitud (int). */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "Id_Solicitud")
     private int idSolicitud;
 
+    /** Campo que almacena id estudiante (int). */
     @Column(name = "Id_Estudiante")
     @JsonProperty("id_estudiante")
     private int idEstudiante;
 
+    /** Campo que almacena id usuario (Integer). */
     @Column(name = "Id_Usuario")
     @JsonProperty("id_usuario")
     private Integer idUsuario;
 
+    /** Campo que almacena num operacion (String). */
     @Column(name = "Num_Operacion")
     @JsonProperty("num_operacion")
     private String numOperacion;
 
+    /** Campo que almacena monto (BigDecimal). */
     @Column(name = "Monto")
     private BigDecimal monto;
 
+    /** Campo que almacena metodo pago (String). */
     @Column(name = "Metodo_Pago")
     @JsonProperty("metodo_pago")
     private String metodoPago;
 
+    /** Campo que almacena fecha subida (Date). */
     @Column(name = "Fecha_Subida")
     @Temporal(TemporalType.TIMESTAMP)
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     @JsonProperty("fecha_subida")
     private Date fechaSubida;
 
+    /** Campo que almacena fecha revision (Date). */
     @Column(name = "Fecha_Revision")
     @Temporal(TemporalType.TIMESTAMP)
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
     @JsonProperty("fecha_revision")
     private Date fechaRevision;
 
+    /** Campo que almacena observacion (String). */
     @Column(name = "Observacion")
     private String observacion;
 
+    /** Campo que almacena imagen comprobante (String). */
     @Column(name = "Imagen_Comprobante")
     @JsonProperty("imagen_comprobante")
     private String imagenComprobante;
 
+    /** Campo que almacena estado (String). */
     @Column(name = "Estado")
     private String estado;
 

@@ -10,8 +10,16 @@ import org.junit.jupiter.api.Test;
 
 import com.skillup.api.rest.service.JwtTokenService.JwtClaims;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Jwt Token Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 public class JwtTokenServiceTest {
 
+    /**
+     * Caso de prueba: JWT-01: Emite y valida token HS256 preservando claims de usuario, persona, rol e idRolEspecifico.
+     */
     @Test
     @DisplayName("JWT-01: Emite y valida token HS256 preservando claims de usuario, persona, rol e idRolEspecifico")
     void testGenerateAndValidateRoundtrip() {
@@ -29,6 +37,9 @@ public class JwtTokenServiceTest {
         assertEquals(55, parsed.get().idRolEspecifico());
     }
 
+    /**
+     * Caso de prueba: JWT-02: Rechaza token con firma adulterada.
+     */
     @Test
     @DisplayName("JWT-02: Rechaza token con firma adulterada")
     void testRejectTamperedToken() {
@@ -42,6 +53,9 @@ public class JwtTokenServiceTest {
         assertTrue(service.validateAndParse(tampered).isEmpty());
     }
 
+    /**
+     * Caso de prueba: JWT-03: Rechaza token expirado o malformado.
+     */
     @Test
     @DisplayName("JWT-03: Rechaza token expirado o malformado")
     void testRejectExpiredAndMalformedToken() {

@@ -13,12 +13,19 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Curso Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class CursoService {
 
+    /** Referencia configurada para curso repository. */
 	@Autowired
     private CursoRepository cursoRepository;
 
+    /** Referencia configurada para entity manager. */
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -27,6 +34,11 @@ public class CursoService {
         return cursoRepository.findAll();
     }
     
+    /**
+     * Lista cursos por docente.
+     * @param idDocente parámetro de entrada (id docente).
+     * @return resultado de tipo {@code List<Curso>} producido por la operación.
+     */
     public List<Curso> listarCursosPorDocente(int idDocente) {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery("SP_ListarCursosPorDoc", Curso.class);
         query.registerStoredProcedureParameter("idDocente", Integer.class, jakarta.persistence.ParameterMode.IN);
@@ -34,6 +46,11 @@ public class CursoService {
         return query.getResultList();
     }
     
+    /**
+     * Obtiene curso por id.
+     * @param id parámetro de entrada (id).
+     * @return resultado de tipo {@code Curso} producido por la operación.
+     */
     public Curso obtenerCursoPorId(int id) {
         return cursoRepository.findById(id).orElse(null);
     }
@@ -66,6 +83,10 @@ public class CursoService {
     }
     
     
+    /**
+     * Actualiza curso.
+     * @param curso parámetro de entrada (curso).
+     */
     public void actualizarCurso(Curso curso) {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery("SP_UpdateCursoPorID");
 
@@ -95,6 +116,10 @@ public class CursoService {
     }
     
     
+    /**
+     * Elimina curso.
+     * @param idCurso parámetro de entrada (id curso).
+     */
     public void eliminarCurso(int idCurso) {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery("SP_DeleteCursoPorID");
 
@@ -129,6 +154,11 @@ public class CursoService {
         return cursos;
     }
     
+    /**
+     * Lista cursos sin matricularse.
+     * @param idEstudiante parámetro de entrada (id estudiante).
+     * @return resultado de tipo {@code List<CursoNoMatricula>} producido por la operación.
+     */
     public List<CursoNoMatricula> listarCursosSinMatricularse(int idEstudiante) {
         StoredProcedureQuery query = entityManager.createStoredProcedureQuery("SP_ListarCursosSinMatricularse");
 

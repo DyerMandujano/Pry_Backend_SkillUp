@@ -29,25 +29,40 @@ import com.skillup.api.rest.dtos.EvaluacionResultadoDTO;
 import com.skillup.api.rest.dtos.EvaluacionSubmitDTO;
 import com.skillup.api.rest.service.EvaluacionCursoService;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Evaluacion Curso Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class EvaluacionCursoControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para evaluacion curso service. */
     @Mock
     private EvaluacionCursoService evaluacionCursoService;
 
+    /** Dependencia o dato de prueba para evaluacion curso controller. */
     @InjectMocks
     private EvaluacionCursoController evaluacionCursoController;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private ObjectMapper objectMapper;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(evaluacionCursoController).build();
         objectMapper = new ObjectMapper();
     }
 
+    /**
+     * Caso de prueba: REST-EVAL-01: GET /api/evaluacion/seccion/{id} retorna preguntas de evaluación.
+     */
     @Test
     @DisplayName("REST-EVAL-01: GET /api/evaluacion/seccion/{id} retorna preguntas de evaluación")
     void testListarEvaluacion() throws Exception {
@@ -63,6 +78,9 @@ public class EvaluacionCursoControllerTest {
                 .andExpect(jsonPath("$[0].enunciado").value("¿Qué es Java?"));
     }
 
+    /**
+     * Caso de prueba: REST-EVAL-02: GET /api/evaluacion/seccion/{id}/estado retorna intentos restantes.
+     */
     @Test
     @DisplayName("REST-EVAL-02: GET /api/evaluacion/seccion/{id}/estado retorna intentos restantes")
     void testObtenerEstadoEvaluacion() throws Exception {
@@ -80,6 +98,9 @@ public class EvaluacionCursoControllerTest {
                 .andExpect(jsonPath("$.yaAprobado").value(false));
     }
 
+    /**
+     * Caso de prueba: REST-EVAL-03: POST /api/evaluacion/seccion/{id}/enviar califica evaluación y retorna resultado.
+     */
     @Test
     @DisplayName("REST-EVAL-03: POST /api/evaluacion/seccion/{id}/enviar califica evaluación y retorna resultado")
     void testEnviarEvaluacion() throws Exception {

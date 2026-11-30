@@ -37,30 +37,50 @@ import com.skillup.api.rest.service.LeccionService;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Leccion Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/lecciones")
 public class LeccionController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(LeccionController.class);
+    /** Referencia configurada para object mapper. */
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final Pattern PAT_YOUTUBE_VIDEO_ID =
             Pattern.compile("(?:youtu\\.be/|watch\\?v=|embed/)([A-Za-z0-9_-]{11})(?:[&#?/]|$)");
 
+    /** Referencia configurada para leccion service. */
     @Autowired
     private LeccionService leccionService;
 
+    /** Referencia configurada para file storage service. */
     @Autowired
     private FileStorageService fileStorageService;
 
+    /** Referencia configurada para docente ownership service. */
     @Autowired(required = false)
     private DocenteOwnershipService docenteOwnershipService;
 
+    /**
+     * Endpoint REST: Lista por seccion.
+     * @param idSeccion parámetro de entrada (id seccion).
+     * @return resultado de tipo {@code ResponseEntity<List<Leccion>>} producido por la operación.
+     */
     @GetMapping("/seccion/{idSeccion}")
     public ResponseEntity<List<Leccion>> listarPorSeccion(@PathVariable int idSeccion) {
         List<Leccion> lecciones = leccionService.listarLeccionesPorSeccion(idSeccion);
         return new ResponseEntity<>(lecciones, HttpStatus.OK);
     }
 
+    /**
+     * Endpoint REST: Obtiene por id.
+     * @param id parámetro de entrada (id).
+     * @return resultado de tipo {@code ResponseEntity<Leccion>} producido por la operación.
+     */
     @GetMapping("/{id}")
     public ResponseEntity<Leccion> obtenerPorId(@PathVariable int id) {
         Leccion leccion = leccionService.obtenerLeccionPorId(id);
@@ -138,6 +158,12 @@ public class LeccionController {
         }
     }
 
+    /**
+     * Endpoint REST: Elimina.
+     * @param id parámetro de entrada (id).
+     * @param request parámetro de entrada (request).
+     * @return resultado de tipo {@code ResponseEntity<String>} producido por la operación.
+     */
     @DeleteMapping("/{id}")
     public ResponseEntity<String> eliminar(@PathVariable int id, HttpServletRequest request) {
         if (DocenteOwnershipService.esDocente(request)
@@ -178,6 +204,11 @@ public class LeccionController {
         }
     }
 
+    /**
+     * Endpoint REST: Guarda archivo persistente.
+     * @param mat parámetro de entrada (mat).
+     * @param file parámetro de entrada (file).
+     */
     private void guardarArchivoPersistente(com.skillup.api.rest.model.Material mat, MultipartFile file) {
         try {
             // Generamos un nombre único para evitar sobreescribir archivos con el mismo nombre
@@ -191,6 +222,10 @@ public class LeccionController {
             }
         } catch (IOException e) {
             log.error("Error al almacenar material adjunto {}: {}", file.getOriginalFilename(), e.getMessage());
+            /**
+             * Endpoint REST: runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Error al almacenar el archivo adjunto de la lección.");
         }
     }
@@ -219,6 +254,11 @@ public class LeccionController {
         }
     }
 
+    /**
+     * Endpoint REST: Procesa archivo subtitulos.
+     * @param leccion parámetro de entrada (leccion).
+     * @param subtitulos parámetro de entrada (subtitulos).
+     */
     private void procesarArchivoSubtitulos(Leccion leccion, MultipartFile subtitulos) {
         if (subtitulos == null || subtitulos.isEmpty()) {
             return;
@@ -235,6 +275,10 @@ public class LeccionController {
             }
         } catch (IOException e) {
             log.error("Error al almacenar archivo de subtítulos {}: {}", subtitulos.getOriginalFilename(), e.getMessage());
+            /**
+             * Endpoint REST: runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Error al almacenar el archivo de subtítulos de la lección.");
         }
     }
@@ -249,6 +293,11 @@ public class LeccionController {
         }
     }
 
+    /**
+     * Endpoint REST: Obtiene transcripcion real you tube.
+     * @param urlVideo parámetro de entrada (url video).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     public String obtenerTranscripcionRealYouTube(String urlVideo) {
         try {
             String videoId = extraerVideoId(urlVideo);
@@ -330,6 +379,11 @@ public class LeccionController {
         }
     }
 
+    /**
+     * Endpoint REST: Verifica si es url you tube permitida.
+     * @param rawUrl parámetro de entrada (raw url).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     boolean esUrlYouTubePermitida(String rawUrl) {
         if (rawUrl == null || rawUrl.isBlank()) {
             return false;
@@ -359,6 +413,11 @@ public class LeccionController {
         }
     }
 
+    /**
+     * Endpoint REST: extraer video id.
+     * @param url parámetro de entrada (url).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     String extraerVideoId(String url) {
         if (url == null) return null;
         Matcher m = PAT_YOUTUBE_VIDEO_ID.matcher(url);

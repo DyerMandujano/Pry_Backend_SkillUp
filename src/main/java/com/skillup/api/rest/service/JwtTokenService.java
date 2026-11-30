@@ -29,10 +29,17 @@ import jakarta.annotation.PostConstruct;
 @Service
 public class JwtTokenService {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(JwtTokenService.class);
+    /** Referencia configurada para hmac algorithm. */
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final long DEFAULT_EXPIRATION_MS = 28_800_000L; // 8 horas
 
+    /**
+     * Servicio de lógica de negocio encargado de gestionar las operaciones de Jwt Claims.
+     *
+     * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+     */
     public record JwtClaims(
             int idUsuario,
             int idPersona,
@@ -42,15 +49,22 @@ public class JwtTokenService {
             long exp) {
     }
 
+    /** Referencia configurada para configured secret. */
     @Value("${app.security.jwt.secret:}")
     private String configuredSecret = "";
 
+    /** Referencia configurada para expiration ms. */
     @Value("${app.security.jwt.expiration-ms:28800000}")
     private long expirationMs = DEFAULT_EXPIRATION_MS;
 
+    /** Referencia configurada para object mapper. */
     private final ObjectMapper objectMapper = new ObjectMapper();
+    /** Referencia configurada para signing key. */
     private volatile byte[] signingKey;
 
+    /**
+     * Crea una nueva instancia de {@link JwtTokenService} inicializando sus dependencias o atributos.
+     */
     public JwtTokenService() {
     }
 
@@ -63,6 +77,9 @@ public class JwtTokenService {
         init();
     }
 
+    /**
+     * Init.
+     */
     @PostConstruct
     public synchronized void init() {
         try {
@@ -85,6 +102,10 @@ public class JwtTokenService {
         }
     }
 
+    /**
+     * Obtiene signing key.
+     * @return resultado de tipo {@code byte[]} producido por la operación.
+     */
     private byte[] getSigningKey() {
         if (this.signingKey == null) {
             init();
@@ -195,6 +216,11 @@ public class JwtTokenService {
         }
     }
 
+    /**
+     * Sign.
+     * @param data parámetro de entrada (data).
+     * @return resultado de tipo {@code byte[]} producido por la operación.
+     */
     private byte[] sign(byte[] data) throws Exception {
         Mac mac = Mac.getInstance(HMAC_ALGORITHM);
         mac.init(new SecretKeySpec(getSigningKey(), HMAC_ALGORITHM));

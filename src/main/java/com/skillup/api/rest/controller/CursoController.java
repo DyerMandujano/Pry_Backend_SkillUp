@@ -34,6 +34,11 @@ import com.skillup.api.rest.service.JwtTokenService.JwtClaims;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Curso Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/cursos")
 public class CursoController {
@@ -48,21 +53,41 @@ public class CursoController {
 	  @Autowired(required = false)
 	    private DocenteOwnershipService docenteOwnershipService;
 
+	    /**
+	     * Endpoint REST: Lista cursos.
+	     * @return resultado de tipo {@code List<Curso>} producido por la operación.
+	     */
 	    @GetMapping
 	    public List<Curso> listarCursos() {
 	        return cursoService.listarCursos();
 	    }
 	    
+	    /**
+	     * Endpoint REST: Obtiene curso por id.
+	     * @param id parámetro de entrada (id).
+	     * @return resultado de tipo {@code Curso} producido por la operación.
+	     */
 	    @GetMapping("/{id}")
 	    public Curso obtenerCursoPorId(@PathVariable int id) {
 	        return cursoService.obtenerCursoPorId(id);
 	    }
 	    
+	    /**
+	     * Endpoint REST: Lista por docente.
+	     * @param idDocente parámetro de entrada (id docente).
+	     * @return resultado de tipo {@code List<Curso>} producido por la operación.
+	     */
 	    @GetMapping("/docente/{idDocente}")
 	    public List<Curso> listarPorDocente(@PathVariable int idDocente) {
 	        return cursoService.listarCursosPorDocente(idDocente);
 	    }
 
+	    /**
+	     * Endpoint REST: Inserta curso.
+	     * @param curso parámetro de entrada (curso).
+	     * @param request parámetro de entrada (request).
+	     * @return resultado de tipo {@code ResponseEntity<String>} producido por la operación.
+	     */
 	    @PostMapping
 	    public ResponseEntity<String> insertarCurso(@RequestBody Curso curso, HttpServletRequest request) {
 	        if (DocenteOwnershipService.esDocente(request)) {

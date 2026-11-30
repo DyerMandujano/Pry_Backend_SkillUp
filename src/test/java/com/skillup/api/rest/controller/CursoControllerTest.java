@@ -32,23 +32,37 @@ import com.skillup.api.rest.service.CursoService;
 import com.skillup.api.rest.service.DocenteOwnershipService;
 import com.skillup.api.rest.service.JwtTokenService.JwtClaims;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Curso Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class CursoControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para curso service. */
     @Mock
     private CursoService cursoService;
 
+    /** Dependencia o dato de prueba para docente ownership service. */
     @Mock
     private DocenteOwnershipService docenteOwnershipService;
 
+    /** Dependencia o dato de prueba para curso controller. */
     @InjectMocks
     private CursoController cursoController;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private ObjectMapper objectMapper;
+    /** Dependencia o dato de prueba para curso. */
     private Curso curso;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(cursoController).build();
@@ -60,6 +74,9 @@ public class CursoControllerTest {
         curso.setEstado(1);
     }
 
+    /**
+     * Caso de prueba: REST-CURSO-01: GET /api/cursos retorna 200 OK con lista de cursos.
+     */
     @Test
     @DisplayName("REST-CURSO-01: GET /api/cursos retorna 200 OK con lista de cursos")
     void testListarCursos() throws Exception {
@@ -71,6 +88,9 @@ public class CursoControllerTest {
                 .andExpect(jsonPath("$[0].nombreCurso").value("Curso Spring Boot REST"));
     }
 
+    /**
+     * Caso de prueba: REST-CURSO-02: GET /api/cursos/{id} retorna curso correspondiente.
+     */
     @Test
     @DisplayName("REST-CURSO-02: GET /api/cursos/{id} retorna curso correspondiente")
     void testObtenerCursoPorId() throws Exception {
@@ -82,6 +102,9 @@ public class CursoControllerTest {
                 .andExpect(jsonPath("$.nombreCurso").value("Curso Spring Boot REST"));
     }
 
+    /**
+     * Caso de prueba: REST-CURSO-03: POST /api/cursos registra nuevo curso.
+     */
     @Test
     @DisplayName("REST-CURSO-03: POST /api/cursos registra nuevo curso")
     void testInsertarCurso() throws Exception {
@@ -94,6 +117,9 @@ public class CursoControllerTest {
         verify(cursoService).insertarCurso(any(Curso.class));
     }
 
+    /**
+     * Caso de prueba: REST-CURSO-04: PUT /api/cursos/{id} actualiza curso.
+     */
     @Test
     @DisplayName("REST-CURSO-04: PUT /api/cursos/{id} actualiza curso")
     void testActualizarCurso() throws Exception {
@@ -106,6 +132,9 @@ public class CursoControllerTest {
         verify(cursoService).actualizarCurso(any(Curso.class));
     }
 
+    /**
+     * Caso de prueba: REST-CURSO-05: DELETE /api/cursos/{id} elimina curso.
+     */
     @Test
     @DisplayName("REST-CURSO-05: DELETE /api/cursos/{id} elimina curso")
     void testEliminarCurso() throws Exception {
@@ -116,6 +145,9 @@ public class CursoControllerTest {
         verify(cursoService).eliminarCurso(1);
     }
 
+    /**
+     * Caso de prueba: REST-CURSO-06 [Ownership]: Bloquea con 403 cuando un docente intenta editar o eliminar curso de otro docente.
+     */
     @Test
     @DisplayName("REST-CURSO-06 [Ownership]: Bloquea con 403 cuando un docente intenta editar o eliminar curso de otro docente")
     void testDocenteAjenoBloqueadoCon403() throws Exception {

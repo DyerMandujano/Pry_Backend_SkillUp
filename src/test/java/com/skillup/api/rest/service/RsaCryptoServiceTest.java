@@ -13,8 +13,16 @@ import java.util.Base64;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Rsa Crypto Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 public class RsaCryptoServiceTest {
 
+    /**
+     * Caso de prueba: RSA-01: Cifrado y descifrado RSA-OAEP con timestamp válido recupera la contraseña original.
+     */
     @Test
     @DisplayName("RSA-01: Cifrado y descifrado RSA-OAEP con timestamp válido recupera la contraseña original")
     void testEncryptDecryptSuccess() {
@@ -27,6 +35,9 @@ public class RsaCryptoServiceTest {
         assertEquals("Abc123$..", cryptoService.decryptPassword(encrypted2));
     }
 
+    /**
+     * Caso de prueba: RSA-02 [Anti-Replay]: Rechaza solicitud duplicada con mismo timestamp y nonce.
+     */
     @Test
     @DisplayName("RSA-02 [Anti-Replay]: Rechaza solicitud duplicada con mismo timestamp y nonce")
     void testRejectReplayAttack() {
@@ -40,6 +51,9 @@ public class RsaCryptoServiceTest {
         assertTrue(ex.getMessage().contains("duplicada"));
     }
 
+    /**
+     * Caso de prueba: RSA-03 [Timestamp Expirado]: Rechaza payload cuyo timestamp excede la ventana permitida.
+     */
     @Test
     @DisplayName("RSA-03 [Timestamp Expirado]: Rechaza payload cuyo timestamp excede la ventana permitida")
     void testRejectExpiredTimestamp() {
@@ -51,6 +65,9 @@ public class RsaCryptoServiceTest {
         assertTrue(ex.getMessage().contains("expirado"));
     }
 
+    /**
+     * Caso de prueba: RSA-04 [Texto Plano]: Rechaza contraseña enviada en texto plano sin cifrar.
+     */
     @Test
     @DisplayName("RSA-04 [Texto Plano]: Rechaza contraseña enviada en texto plano sin cifrar")
     void testRejectPlaintextPassword() {
@@ -59,6 +76,9 @@ public class RsaCryptoServiceTest {
         assertThrows(RuntimeException.class, () -> cryptoService.decryptPassword("Abc123$.."));
     }
 
+    /**
+     * Caso de prueba: RSA-05 [Env Var]: Carga llave privada PKCS#8 en formato PEM/Base64 y deriva la llave pública.
+     */
     @Test
     @DisplayName("RSA-05 [Env Var]: Carga llave privada PKCS#8 en formato PEM/Base64 y deriva la llave pública")
     void testLoadFromConfiguredPrivateKey() throws Exception {

@@ -22,24 +22,39 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Respuesta Estudiante Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class RespuestaEstudianteControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para respuesta service. */
     @Mock
     private RespuestaEstudianteService respuestaService;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private RespuestaEstudianteController controller;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Caso de prueba: REST-RESP-01: GET /api/respuestas retorna lista de respuestas.
+     */
     @Test
     @DisplayName("REST-RESP-01: GET /api/respuestas retorna lista de respuestas")
     void testListarRespuestas() throws Exception {
@@ -57,6 +72,9 @@ public class RespuestaEstudianteControllerTest {
         verify(respuestaService, times(1)).listarRespuestas();
     }
 
+    /**
+     * Caso de prueba: REST-RESP-02: GET /api/respuestas/{id} retorna respuesta por ID.
+     */
     @Test
     @DisplayName("REST-RESP-02: GET /api/respuestas/{id} retorna respuesta por ID")
     void testBuscarPorId() throws Exception {
@@ -73,6 +91,9 @@ public class RespuestaEstudianteControllerTest {
         verify(respuestaService, times(1)).buscarPorId(10);
     }
 
+    /**
+     * Caso de prueba: REST-RESP-03: POST /api/respuestas crea respuesta de estudiante.
+     */
     @Test
     @DisplayName("REST-RESP-03: POST /api/respuestas crea respuesta de estudiante")
     void testCrearRespuesta() throws Exception {
@@ -95,6 +116,9 @@ public class RespuestaEstudianteControllerTest {
         verify(respuestaService, times(1)).guardarRespuesta(any(RespuestaEstudiante.class));
     }
 
+    /**
+     * Caso de prueba: REST-RESP-04: DELETE /api/respuestas/{id} elimina respuesta.
+     */
     @Test
     @DisplayName("REST-RESP-04: DELETE /api/respuestas/{id} elimina respuesta")
     void testEliminarRespuesta() throws Exception {

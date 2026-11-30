@@ -21,19 +21,28 @@ import com.skillup.api.rest.model.Certificado;
 import com.skillup.api.rest.repository.CertificadoRepository;
 import com.skillup.api.rest.service.CertificadoService;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Certificado Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/certificados")
 public class CertificadoController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(CertificadoController.class);
 
     
+    /** Referencia configurada para certificado service. */
     @Autowired
     private CertificadoService certificadoService;
 
+    /** Referencia configurada para certificado repository. */
     @Autowired
     private CertificadoRepository certificadoRepository;
 
+    /** Referencia configurada para evaluacion curso service. */
     @Autowired
     private com.skillup.api.rest.service.EvaluacionCursoService evaluacionCursoService;
 

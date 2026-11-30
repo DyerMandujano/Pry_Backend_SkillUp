@@ -20,12 +20,18 @@ import com.skillup.api.rest.service.EstudianteService;
 @RequestMapping("/api/estudiantes")
 public class EstudianteController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(EstudianteController.class);
 
+    /** Referencia configurada para estudiante service. */
     @Autowired
     private EstudianteService estudianteService;
 
 
+    /**
+     * Endpoint REST: Lista todos.
+     * @return resultado de tipo {@code ResponseEntity<?>} producido por la operación.
+     */
     @GetMapping
     public ResponseEntity<?> listarTodos() {
        try {

@@ -31,25 +31,40 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Leccion Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class LeccionControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para leccion service. */
     @Mock
     private LeccionService leccionService;
 
+    /** Dependencia o dato de prueba para docente ownership service. */
     @Mock
     private DocenteOwnershipService docenteOwnershipService;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private LeccionController controller;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Caso de prueba: REST-LEC-01: GET /api/lecciones/seccion/{idSeccion} retorna lecciones.
+     */
     @Test
     @DisplayName("REST-LEC-01: GET /api/lecciones/seccion/{idSeccion} retorna lecciones")
     void testListarPorSeccion() throws Exception {
@@ -68,6 +83,9 @@ public class LeccionControllerTest {
         verify(leccionService, times(1)).listarLeccionesPorSeccion(5);
     }
 
+    /**
+     * Caso de prueba: REST-LEC-02: GET /api/lecciones/{id} retorna lección si existe o 404 si no.
+     */
     @Test
     @DisplayName("REST-LEC-02: GET /api/lecciones/{id} retorna lección si existe o 404 si no")
     void testObtenerPorId() throws Exception {
@@ -86,6 +104,9 @@ public class LeccionControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    /**
+     * Caso de prueba: REST-LEC-03: POST /api/lecciones crea lección con datos multipart.
+     */
     @Test
     @DisplayName("REST-LEC-03: POST /api/lecciones crea lección con datos multipart")
     void testInsertar() throws Exception {
@@ -106,6 +127,9 @@ public class LeccionControllerTest {
         verify(leccionService, times(1)).insertarLeccion(any(Leccion.class));
     }
 
+    /**
+     * Caso de prueba: REST-LEC-04: DELETE /api/lecciones/{id} elimina lección.
+     */
     @Test
     @DisplayName("REST-LEC-04: DELETE /api/lecciones/{id} elimina lección")
     void testEliminar() throws Exception {
@@ -118,6 +142,9 @@ public class LeccionControllerTest {
         verify(leccionService, times(1)).eliminarLeccion(1);
     }
 
+    /**
+     * Caso de prueba: REST-LEC-05 [H21]: Valida allowlist HTTPS de YouTube y extrae videoId estricto.
+     */
     @Test
     @DisplayName("REST-LEC-05 [H21]: Valida allowlist HTTPS de YouTube y extrae videoId estricto")
     void testYoutubeAllowlistYVideoIdEstricto() {
@@ -134,6 +161,9 @@ public class LeccionControllerTest {
         assertNull(controller.extraerVideoId("https://www.youtube.com/watch?v=abc\"injected"));
     }
 
+    /**
+     * Caso de prueba: REST-LEC-06 [Ownership]: Bloquea con 403 modificar transcripción o eliminar lección de otro docente.
+     */
     @Test
     @DisplayName("REST-LEC-06 [Ownership]: Bloquea con 403 modificar transcripción o eliminar lección de otro docente")
     void testDocenteAjenoNoPuedeEditarTranscripcionNiEliminarLeccion() throws Exception {

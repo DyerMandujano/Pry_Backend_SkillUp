@@ -33,34 +33,52 @@ import com.skillup.api.rest.service.AdminUsuarioService;
 import com.skillup.api.rest.service.AuthService;
 import com.skillup.api.rest.service.SolicitudPagoService;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Admin Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class AdminControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para solicitud pago service. */
     @Mock
     private SolicitudPagoService solicitudPagoService;
 
+    /** Dependencia o dato de prueba para admin usuario service. */
     @Mock
     private AdminUsuarioService adminUsuarioService;
 
+    /** Dependencia o dato de prueba para admin matricula service. */
     @Mock
     private AdminMatriculaService adminMatriculaService;
 
+    /** Dependencia o dato de prueba para auth service. */
     @Mock
     private AuthService authService;
 
+    /** Dependencia o dato de prueba para admin controller. */
     @InjectMocks
     private AdminController adminController;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private ObjectMapper objectMapper;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(adminController).build();
         objectMapper = new ObjectMapper();
     }
 
+    /**
+     * Caso de prueba: REST-ADMIN-01: GET /api/admin/solicitudes-pago retorna 200 OK con lista.
+     */
     @Test
     @DisplayName("REST-ADMIN-01: GET /api/admin/solicitudes-pago retorna 200 OK con lista")
     void testListarSolicitudesPago() throws Exception {
@@ -75,6 +93,9 @@ public class AdminControllerTest {
                 .andExpect(jsonPath("$[0].id_solicitud").value(1));
     }
 
+    /**
+     * Caso de prueba: REST-ADMIN-02: PUT /api/admin/solicitudes-pago/{id}/aprobar retorna 200 OK con solicitud aprobada.
+     */
     @Test
     @DisplayName("REST-ADMIN-02: PUT /api/admin/solicitudes-pago/{id}/aprobar retorna 200 OK con solicitud aprobada")
     void testAprobarSolicitudPago() throws Exception {
@@ -90,6 +111,9 @@ public class AdminControllerTest {
                 .andExpect(jsonPath("$.estado").value("Aprobado"));
     }
 
+    /**
+     * Caso de prueba: REST-ADMIN-03: PUT /api/admin/solicitudes-pago/{id}/rechazar retorna solicitud rechazada con motivo.
+     */
     @Test
     @DisplayName("REST-ADMIN-03: PUT /api/admin/solicitudes-pago/{id}/rechazar retorna solicitud rechazada con motivo")
     void testRechazarSolicitudPago() throws Exception {
@@ -111,6 +135,9 @@ public class AdminControllerTest {
                 .andExpect(jsonPath("$.observacion").value("Voucher ilegible"));
     }
 
+    /**
+     * Caso de prueba: REST-ADMIN-04: PUT /api/admin/usuarios/{id}/estado actualiza estado del usuario.
+     */
     @Test
     @DisplayName("REST-ADMIN-04: PUT /api/admin/usuarios/{id}/estado actualiza estado del usuario")
     void testCambiarEstadoUsuario() throws Exception {

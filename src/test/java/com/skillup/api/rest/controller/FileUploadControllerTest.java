@@ -28,20 +28,32 @@ import com.skillup.api.rest.repository.SolicitudPagoRepository;
 import com.skillup.api.rest.service.FileStorageService;
 import com.skillup.api.rest.service.JwtTokenService.JwtClaims;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de File Upload Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class FileUploadControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para file storage service. */
     @Mock
     private FileStorageService fileStorageService;
 
+    /** Dependencia o dato de prueba para solicitud pago repository. */
     @Mock
     private SolicitudPagoRepository solicitudPagoRepository;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private FileUploadController controller;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
@@ -49,6 +61,9 @@ public class FileUploadControllerTest {
                 .thenAnswer(inv -> inv.getArgument(0));
     }
 
+    /**
+     * Caso de prueba: UPLOAD-01 [H08]: Comprobante pago_* exige autenticación (401) y ownership de estudiante/admin (403/200).
+     */
     @Test
     @DisplayName("UPLOAD-01 [H08]: Comprobante pago_* exige autenticación (401) y ownership de estudiante/admin (403/200)")
     void testComprobantePrivadoControlAccesoYCache() throws Exception {
@@ -93,6 +108,9 @@ public class FileUploadControllerTest {
                 .andExpect(status().isOk());
     }
 
+    /**
+     * Caso de prueba: UPLOAD-02 [H13]: Fuerza Content-Disposition attachment para archivos .docx y permite inline en .png público.
+     */
     @Test
     @DisplayName("UPLOAD-02 [H13]: Fuerza Content-Disposition attachment para archivos .docx y permite inline en .png público")
     void testContentDispositionPorTipoArchivo() throws Exception {

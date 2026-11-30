@@ -22,12 +22,19 @@ import com.skillup.api.rest.dtos.SolicitudPagoResponseDTO;
 import com.skillup.api.rest.model.SolicitudPago;
 import com.skillup.api.rest.service.SolicitudPagoService;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Solicitud Pago Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/solicitudes-pago")
 public class SolicitudPagoController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(SolicitudPagoController.class);
 
+    /** Referencia configurada para solicitud pago service. */
     @Autowired
     private SolicitudPagoService solicitudPagoService;
 

@@ -35,32 +35,50 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.StoredProcedureQuery;
 import jakarta.persistence.TypedQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Auth Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class AuthServiceTest {
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para rsa crypto service. */
     @Spy
     private RsaCryptoService rsaCryptoService = new RsaCryptoService();
 
+    /** Dependencia o dato de prueba para jwt token service. */
     @Spy
     private JwtTokenService jwtTokenService = new JwtTokenService();
 
+    /** Dependencia o dato de prueba para password security service. */
     @Spy
     private PasswordSecurityService passwordSecurityService = new PasswordSecurityService(10);
 
+    /** Dependencia o dato de prueba para usuario repository. */
     @Mock
     private UsuarioRepository usuarioRepository;
 
+    /** Dependencia o dato de prueba para auth service. */
     @InjectMocks
     private AuthService authService;
 
+    /** Dependencia o dato de prueba para request valido. */
     private RegistroRequest requestValido;
 
+    /**
+     * Prueba unitaria: Cifra.
+     * @param clavePlana parámetro de entrada (clave plana).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     private String cifrar(String clavePlana) {
         return rsaCryptoService.encryptPasswordForTest(
                 clavePlana,
@@ -69,6 +87,9 @@ public class AuthServiceTest {
         );
     }
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         Persona persona = new Persona();
@@ -99,6 +120,9 @@ public class AuthServiceTest {
         org.mockito.Mockito.lenient().when(storedProcedureQuery.getOutputParameterValue("mensaje")).thenReturn("Exito");
     }
 
+    /**
+     * Caso de prueba: CP-01: Registro exitoso delegando a SP_RegistrarUsuario.
+     */
     @Test
     @DisplayName("CP-01: Registro exitoso delegando a SP_RegistrarUsuario")
     void testRegistroExitoso() {
@@ -108,6 +132,9 @@ public class AuthServiceTest {
         verify(storedProcedureQuery).execute();
     }
 
+    /**
+     * Caso de prueba: CP-02 [Negativo]: Falla si la BD rechaza DNI inválido por constraint CK_Persona_Dni.
+     */
     @Test
     @DisplayName("CP-02 [Negativo]: Falla si la BD rechaza DNI inválido por constraint CK_Persona_Dni")
     void testRegistroDniInvalido() {
@@ -122,6 +149,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("DNI es obligatorio y debe contener exactamente 8 dígitos numéricos"));
     }
 
+    /**
+     * Caso de prueba: CP-03 [Negativo]: Falla si la contraseña tiene menos de 6 dígitos en la BD.
+     */
     @Test
     @DisplayName("CP-03 [Negativo]: Falla si la contraseña tiene menos de 6 dígitos en la BD")
     void testRegistroContraseniaExcedeLongitud() {
@@ -136,6 +166,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("mínimo 8"));
     }
 
+    /**
+     * Caso de prueba: CP-04 [Seguridad]: Bloquea auto-asignación de rol admin en registro público.
+     */
     @Test
     @DisplayName("CP-04 [Seguridad]: Bloquea auto-asignación de rol admin en registro público")
     void testRegistroPublicoBloqueaRolAdmin() {
@@ -148,6 +181,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("No está autorizado a registrar cuentas de administrador"));
     }
 
+    /**
+     * Caso de prueba: CP-05 [Seguridad]: Bloquea creación de más administradores (solo existe 1 administrador).
+     */
     @Test
     @DisplayName("CP-05 [Seguridad]: Bloquea creación de más administradores (solo existe 1 administrador)")
     void testRegistrarAdminBloqueado() {
@@ -160,6 +196,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("no está permitido registrar más administradores"));
     }
 
+    /**
+     * Caso de prueba: CP-07 [HU-22 Negativo]: Recuperación falla si las contraseñas no coinciden.
+     */
     @Test
     @DisplayName("CP-07 [HU-22 Negativo]: Recuperación falla si las contraseñas no coinciden")
     void testRecuperarContraseniaNoCoinciden() {
@@ -174,6 +213,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("Las contraseñas no coinciden"));
     }
 
+    /**
+     * Caso de prueba: CP-08 [HU-22 Negativo]: Recuperación falla si la contraseña tiene menos de 8 caracteres.
+     */
     @Test
     @DisplayName("CP-08 [HU-22 Negativo]: Recuperación falla si la contraseña tiene menos de 8 caracteres")
     void testRecuperarContraseniaExcedeLongitud() {
@@ -188,6 +230,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("mínimo 8"));
     }
 
+    /**
+     * Caso de prueba: CP-08b [HU-22]: Recuperación descifra contraseña RSA-OAEP y ejecuta SP_ActualizarPassword.
+     */
     @Test
     @DisplayName("CP-08b [HU-22]: Recuperación descifra contraseña RSA-OAEP y ejecuta SP_ActualizarPassword")
     void testRecuperarContraseniaExitosa() {
@@ -203,6 +248,9 @@ public class AuthServiceTest {
         verify(storedProcedureQuery).execute();
     }
 
+    /**
+     * Caso de prueba: CP-16 [Seguridad RSA-OAEP]: Login rechaza contraseña enviada en texto plano sin cifrar.
+     */
     @Test
     @DisplayName("CP-16 [Seguridad RSA-OAEP]: Login rechaza contraseña enviada en texto plano sin cifrar")
     void testLoginRechazaTextoPlano() {
@@ -213,6 +261,9 @@ public class AuthServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-09 [Negativo]: Registro falla si la fecha de nacimiento es actual/futura o menor de 12 años.
+     */
     @Test
     @DisplayName("CP-09 [Negativo]: Registro falla si la fecha de nacimiento es actual/futura o menor de 12 años")
     void testRegistroFechaNacimientoActualOFutura() {
@@ -227,6 +278,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("La fecha de nacimiento no puede ser la fecha actual ni una fecha futura"));
     }
 
+    /**
+     * Caso de prueba: CP-10 [Seguridad / Integridad]: Falla si el DNI ya existe en la base de datos (UQ_Persona_Dni).
+     */
     @Test
     @DisplayName("CP-10 [Seguridad / Integridad]: Falla si el DNI ya existe en la base de datos (UQ_Persona_Dni)")
     void testRegistroDniDuplicado() {
@@ -241,6 +295,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("El número de DNI ingresado ya se encuentra registrado"));
     }
 
+    /**
+     * Caso de prueba: CP-11 [Integridad]: Falla si el nombre y apellido ya existen en la base de datos (UQ_Persona_NombreApellido).
+     */
     @Test
     @DisplayName("CP-11 [Integridad]: Falla si el nombre y apellido ya existen en la base de datos (UQ_Persona_NombreApellido)")
     void testRegistroNombreApellidoDuplicado() {
@@ -255,6 +312,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("Ya existe una persona registrada con los mismos nombres y apellidos"));
     }
 
+    /**
+     * Caso de prueba: CP-12 [Login]: Validación de login exitosa mediante SP_ValidarLogin con Hash SHA2_512.
+     */
     @Test
     @DisplayName("CP-12 [Login]: Validación de login exitosa mediante SP_ValidarLogin con Hash SHA2_512")
     void testLoginExitoso() {
@@ -287,6 +347,9 @@ public class AuthServiceTest {
         assertEquals(5, claims.get().idRolEspecifico());
     }
 
+    /**
+     * Caso de prueba: CP-13 [Login Negativo]: Login falla si la base de datos rechaza credenciales.
+     */
     @Test
     @DisplayName("CP-13 [Login Negativo]: Login falla si la base de datos rechaza credenciales")
     void testLoginCredencialesIncorrectas() {
@@ -302,6 +365,9 @@ public class AuthServiceTest {
         assertEquals("Credenciales incorrectas.", ex.getMessage());
     }
 
+    /**
+     * Caso de prueba: CP-13b [Login Bloqueo]: Login falla con TooManyLoginAttemptsException si la cuenta fue inactivada temporalmente por 30 minutos.
+     */
     @Test
     @DisplayName("CP-13b [Login Bloqueo]: Login falla con TooManyLoginAttemptsException si la cuenta fue inactivada temporalmente por 30 minutos")
     void testLoginCuentaInactivaPorBloqueo() {
@@ -320,6 +386,9 @@ public class AuthServiceTest {
         assertEquals(1800L, ex.getRetryAfterSeconds());
     }
 
+    /**
+     * Caso de prueba: CP-13c [Login Evaluación]: Cuenta deshabilitada por evaluación final no se clasifica como 429 Too Many Requests.
+     */
     @Test
     @DisplayName("CP-13c [Login Evaluación]: Cuenta deshabilitada por evaluación final no se clasifica como 429 Too Many Requests")
     void testLoginCuentaDeshabilitadaPorEvaluacionNoLanza429() {
@@ -337,6 +406,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("deshabilitada"));
     }
 
+    /**
+     * Caso de prueba: CP-13d [Login Bloqueo BD]: Si el SP devuelve mensaje genérico pero Usuario tiene bloqueo temporal de 30 min en BD, lanza TooManyLoginAttemptsException.
+     */
     @Test
     @DisplayName("CP-13d [Login Bloqueo BD]: Si el SP devuelve mensaje genérico pero Usuario tiene bloqueo temporal de 30 min en BD, lanza TooManyLoginAttemptsException")
     @SuppressWarnings("unchecked")
@@ -364,6 +436,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("30 min"));
     }
 
+    /**
+     * Caso de prueba: CP-14 [SMS OTP]: Generación exitosa de código SMS OTP.
+     */
     @Test
     @DisplayName("CP-14 [SMS OTP]: Generación exitosa de código SMS OTP")
     void testGenerarCodigoSmsExitoso() {
@@ -378,6 +453,9 @@ public class AuthServiceTest {
         assertFalse(resp.containsKey("codigoSmsSimulado"));
     }
 
+    /**
+     * Caso de prueba: CP-15 [SMS OTP Negativo]: Rechaza celular que no cumple formato de 9 dígitos de Perú.
+     */
     @Test
     @DisplayName("CP-15 [SMS OTP Negativo]: Rechaza celular que no cumple formato de 9 dígitos de Perú")
     void testGenerarCodigoSmsCelularInvalido() {
@@ -388,6 +466,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("exactamente 9 dígitos"));
     }
 
+    /**
+     * Caso de prueba: CP-17 [H03/H04]: Recuperación automática de contraseña deshabilitada por defecto.
+     */
     @Test
     @DisplayName("CP-17 [H03/H04]: Recuperación automática de contraseña deshabilitada por defecto")
     void testRecuperacionDeshabilitadaPorDefecto() {
@@ -408,6 +489,9 @@ public class AuthServiceTest {
         assertTrue(ex2.getMessage().contains("deshabilitada"));
     }
 
+    /**
+     * Caso de prueba: CP-18 [H03]: Con recuperación habilitada, exige OTP de 6 dígitos obligatorio.
+     */
     @Test
     @DisplayName("CP-18 [H03]: Con recuperación habilitada, exige OTP de 6 dígitos obligatorio")
     void testRecuperacionExigeOtpCuandoHabilitada() {
@@ -425,6 +509,9 @@ public class AuthServiceTest {
         assertTrue(ex.getMessage().contains("6 dígitos es obligatorio"));
     }
 
+    /**
+     * Caso de prueba: CP-19 [H04]: Con recuperación habilitada, verificarIdentificadorDetallado nunca expone el celular completo.
+     */
     @Test
     @DisplayName("CP-19 [H04]: Con recuperación habilitada, verificarIdentificadorDetallado nunca expone el celular completo")
     @SuppressWarnings("unchecked")
@@ -452,6 +539,9 @@ public class AuthServiceTest {
         assertFalse(resp.containsKey("celular"));
     }
 
+    /**
+     * Caso de prueba: CP-20 [H12]: Login híbrido valida cuenta BCrypt directamente, emite JWT y respeta bloqueo al 3er fallo.
+     */
     @Test
     @DisplayName("CP-20 [H12]: Login híbrido valida cuenta BCrypt directamente, emite JWT y respeta bloqueo al 3er fallo")
     @SuppressWarnings("unchecked")
@@ -505,6 +595,9 @@ public class AuthServiceTest {
         verify(usuarioRepository).registrarFalloLoginAtomico(org.mockito.ArgumentMatchers.eq(77), any(), any());
     }
 
+    /**
+     * Caso de prueba: CP-21 [H11]: Rate limit por IP bloquea con 429 al superar intentos fallidos desde la misma IP.
+     */
     @Test
     @DisplayName("CP-21 [H11]: Rate limit por IP bloquea con 429 al superar intentos fallidos desde la misma IP")
     void testRateLimitPorIpEnLogin() {
@@ -523,6 +616,9 @@ public class AuthServiceTest {
         assertTrue(ex.getRetryAfterSeconds() > 0);
     }
 
+    /**
+     * Caso de prueba: CP-22 [H12]: Migración progresiva condicional al iniciar sesión no bloquea si falla el guardado.
+     */
     @Test
     @DisplayName("CP-22 [H12]: Migración progresiva condicional al iniciar sesión no bloquea si falla el guardado")
     @SuppressWarnings("unchecked")

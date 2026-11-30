@@ -32,21 +32,31 @@ import com.skillup.api.rest.service.SolicitudPagoService;
 
 import jakarta.validation.Valid;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Admin Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(AdminController.class);
 
+    /** Referencia configurada para solicitud pago service. */
     @Autowired
     private SolicitudPagoService solicitudPagoService;
 
+    /** Referencia configurada para admin usuario service. */
     @Autowired
     private AdminUsuarioService adminUsuarioService;
 
+    /** Referencia configurada para admin matricula service. */
     @Autowired
     private AdminMatriculaService adminMatriculaService;
 
+    /** Referencia configurada para auth service. */
     @Autowired
     private AuthService authService;
 
@@ -91,6 +101,11 @@ public class AdminController {
         }
     }
 
+    /**
+     * Endpoint REST: Registra solicitud pago.
+     * @param solicitud parámetro de entrada (solicitud).
+     * @return resultado de tipo {@code ResponseEntity<?>} producido por la operación.
+     */
     @PostMapping("/solicitudes-pago")
     public ResponseEntity<?> registrarSolicitudPago(@RequestBody SolicitudPago solicitud) {
         try {

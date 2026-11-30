@@ -22,24 +22,39 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Pregunta Evaluacion Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class PreguntaEvaluacionControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para pregunta evaluacion service. */
     @Mock
     private PreguntaEvaluacionService preguntaEvaluacionService;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private PreguntaEvaluacionController controller;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Caso de prueba: REST-PREG-01: GET /api/preguntas retorna lista de preguntas.
+     */
     @Test
     @DisplayName("REST-PREG-01: GET /api/preguntas retorna lista de preguntas")
     void testListarPreguntas() throws Exception {
@@ -57,6 +72,9 @@ public class PreguntaEvaluacionControllerTest {
         verify(preguntaEvaluacionService, times(1)).listarPreguntas();
     }
 
+    /**
+     * Caso de prueba: REST-PREG-02: GET /api/preguntas/{id} retorna pregunta por ID.
+     */
     @Test
     @DisplayName("REST-PREG-02: GET /api/preguntas/{id} retorna pregunta por ID")
     void testBuscarPorId() throws Exception {
@@ -73,6 +91,9 @@ public class PreguntaEvaluacionControllerTest {
         verify(preguntaEvaluacionService, times(1)).buscarPorId(5);
     }
 
+    /**
+     * Caso de prueba: REST-PREG-03: POST /api/preguntas crea nueva pregunta.
+     */
     @Test
     @DisplayName("REST-PREG-03: POST /api/preguntas crea nueva pregunta")
     void testCrearPregunta() throws Exception {
@@ -96,6 +117,9 @@ public class PreguntaEvaluacionControllerTest {
         verify(preguntaEvaluacionService, times(1)).guardarPreguntaEvaluacion(any(PreguntaEvaluacion.class));
     }
 
+    /**
+     * Caso de prueba: REST-PREG-04: DELETE /api/preguntas/{id} elimina pregunta.
+     */
     @Test
     @DisplayName("REST-PREG-04: DELETE /api/preguntas/{id} elimina pregunta")
     void testEliminarPregunta() throws Exception {

@@ -11,15 +11,40 @@ import org.springframework.stereotype.Repository;
 
 import com.skillup.api.rest.model.Usuario;
 
+/**
+ * Repositorio Spring Data JPA para el acceso a datos de la entidad Usuario Repository.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
 
+    /**
+     * Consulta JPA: Consulta en base de datos by username.
+     * @param username parámetro de entrada (username).
+     * @return resultado de tipo {@code Usuario} producido por la operación.
+     */
     Usuario findByUsername(String username);
 
+    /**
+     * Consulta JPA: Consulta en base de datos by id persona.
+     * @param idPersona parámetro de entrada (id persona).
+     * @return resultado de tipo {@code java.util.Optional<Usuario>} producido por la operación.
+     */
     java.util.Optional<Usuario> findByIdPersona(int idPersona);
 
+    /**
+     * Consulta JPA: Comprueba la existencia de by username.
+     * @param username parámetro de entrada (username).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     boolean existsByUsername(String username);
 
+    /**
+     * Consulta JPA: Actualiza password.
+     * @param idUsuario parámetro de entrada (id usuario).
+     * @param nuevaPassword parámetro de entrada (nueva password).
+     */
     @Modifying
     @Query("UPDATE Usuario u SET u.contrasenia = ?2 WHERE u.idUsuario = ?1")
     void actualizarPassword(Integer idUsuario, String nuevaPassword);
@@ -52,6 +77,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
     @Query("UPDATE Usuario u SET u.intentosFallidos = 0, u.fecBloqueoHasta = NULL WHERE u.idUsuario = :idUsuario")
     int limpiarIntentosFallidos(@Param("idUsuario") Integer idUsuario);
 
+    /**
+     * Consulta JPA: sp delete estudiante.
+     * @param idUsuario parámetro de entrada (id usuario).
+     */
     @Procedure(name = "SP_DeleteEstudiante")
     void spDeleteEstudiante(Integer idUsuario);
 }

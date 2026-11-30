@@ -11,10 +11,25 @@ import org.springframework.stereotype.Repository;
 
 import com.skillup.api.rest.model.Persona;
 
+/**
+ * Repositorio Spring Data JPA para el acceso a datos de la entidad Persona Repository.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Repository
 public interface PersonaRepository extends JpaRepository<Persona, Integer> {
     
+    /**
+     * Consulta JPA: Consulta en base de datos by dni.
+     * @param dni parámetro de entrada (dni).
+     * @return resultado de tipo {@code Optional<Persona>} producido por la operación.
+     */
     Optional<Persona> findByDni(String dni);
+    /**
+     * Consulta JPA: Comprueba la existencia de by dni.
+     * @param dni parámetro de entrada (dni).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     boolean existsByDni(String dni);
     
    

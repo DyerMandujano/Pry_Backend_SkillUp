@@ -33,28 +33,44 @@ import com.skillup.api.rest.exception.TooManyLoginAttemptsException;
 import com.skillup.api.rest.service.AuthService;
 import com.skillup.api.rest.service.RsaCryptoService;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Auth Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class AuthControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para auth service. */
     @Mock
     private AuthService authService;
 
+    /** Dependencia o dato de prueba para rsa crypto service. */
     @Mock
     private RsaCryptoService rsaCryptoService;
 
+    /** Dependencia o dato de prueba para auth controller. */
     @InjectMocks
     private AuthController authController;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private ObjectMapper objectMapper;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(authController).build();
         objectMapper = new ObjectMapper();
     }
 
+    /**
+     * Caso de prueba: REST-AUTH-01: POST /api/auth/login exitoso retorna 200 OK y token.
+     */
     @Test
     @DisplayName("REST-AUTH-01: POST /api/auth/login exitoso retorna 200 OK y token")
     void testLogin_Exitoso() throws Exception {
@@ -83,6 +99,9 @@ public class AuthControllerTest {
                 .andExpect(jsonPath("$.rol").value("estudiante"));
     }
 
+    /**
+     * Caso de prueba: REST-AUTH-02 [Negativo]: POST /api/auth/login con credenciales inválidas retorna 401 Unauthorized.
+     */
     @Test
     @DisplayName("REST-AUTH-02 [Negativo]: POST /api/auth/login con credenciales inválidas retorna 401 Unauthorized")
     void testLogin_Invalido() throws Exception {
@@ -100,6 +119,9 @@ public class AuthControllerTest {
                 .andExpect(content().string("Credenciales incorrectas"));
     }
 
+    /**
+     * Caso de prueba: REST-AUTH-02b [Negativo]: POST /api/auth/login tras 3 intentos fallidos retorna 429 Too Many Requests.
+     */
     @Test
     @DisplayName("REST-AUTH-02b [Negativo]: POST /api/auth/login tras 3 intentos fallidos retorna 429 Too Many Requests")
     void testLogin_BloqueadoPorIntentos_Retorna429() throws Exception {
@@ -119,6 +141,9 @@ public class AuthControllerTest {
                 .andExpect(content().string(msgBloqueo));
     }
 
+    /**
+     * Caso de prueba: REST-AUTH-03: POST /api/auth/registrar exitoso retorna 200 OK.
+     */
     @Test
     @DisplayName("REST-AUTH-03: POST /api/auth/registrar exitoso retorna 200 OK")
     void testRegistrar_Exitoso() throws Exception {
@@ -131,6 +156,9 @@ public class AuthControllerTest {
                 .andExpect(content().string("Usuario registrado exitosamente"));
     }
 
+    /**
+     * Caso de prueba: REST-AUTH-04 [Negativo]: POST /api/auth/registrar con error de negocio retorna 400 Bad Request.
+     */
     @Test
     @DisplayName("REST-AUTH-04 [Negativo]: POST /api/auth/registrar con error de negocio retorna 400 Bad Request")
     void testRegistrar_FallaNegocio() throws Exception {
@@ -145,6 +173,9 @@ public class AuthControllerTest {
                 .andExpect(content().string("El DNI ya se encuentra registrado"));
     }
 
+    /**
+     * Caso de prueba: REST-AUTH-05: POST /api/auth/registrar-admin sin permisos retorna 403 Forbidden.
+     */
     @Test
     @DisplayName("REST-AUTH-05: POST /api/auth/registrar-admin sin permisos retorna 403 Forbidden")
     void testRegistrarAdmin_SinPermiso() throws Exception {
@@ -161,6 +192,9 @@ public class AuthControllerTest {
                 .andExpect(content().string("Solo un administrador puede ejecutar esta acción"));
     }
 
+    /**
+     * Caso de prueba: REST-AUTH-06: POST /api/auth/recuperar-password/verificar retorna datos del usuario.
+     */
     @Test
     @DisplayName("REST-AUTH-06: POST /api/auth/recuperar-password/verificar retorna datos del usuario")
     void testVerificarIdentificador_Exitoso() throws Exception {
@@ -180,6 +214,9 @@ public class AuthControllerTest {
                 .andExpect(jsonPath("$.mensaje").value("Usuario verificado exitosamente"));
     }
 
+    /**
+     * Caso de prueba: REST-AUTH-07: GET /api/auth/public-key retorna la llave pública RSA-OAEP y serverTime.
+     */
     @Test
     @DisplayName("REST-AUTH-07: GET /api/auth/public-key retorna la llave pública RSA-OAEP y serverTime")
     void testObtenerLlavePublica() throws Exception {

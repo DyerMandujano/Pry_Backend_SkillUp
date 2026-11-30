@@ -13,6 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class HealthController {
 
+    /**
+     * Endpoint REST: health.
+     * @return resultado de tipo {@code ResponseEntity<Map<String, String>>} producido por la operación.
+     */
     @RequestMapping(value = {"/", "/health"}, method = {RequestMethod.GET, RequestMethod.HEAD})
     public ResponseEntity<Map<String, String>> health() {
         return ResponseEntity.ok(Map.of(

@@ -25,24 +25,39 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Resenia Curso Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class ReseniaCursoControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para resenia curso service. */
     @Mock
     private ReseniaCursoService reseniaCursoService;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private ReseniaCursoController controller;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Caso de prueba: REST-RES-01: GET /api/cursos/{idCurso}/resenias retorna lista de reseñas.
+     */
     @Test
     @DisplayName("REST-RES-01: GET /api/cursos/{idCurso}/resenias retorna lista de reseñas")
     void testListarResenias() throws Exception {
@@ -59,6 +74,9 @@ public class ReseniaCursoControllerTest {
         verify(reseniaCursoService, times(1)).listarReseniasPorCurso(10);
     }
 
+    /**
+     * Caso de prueba: REST-RES-02: POST /api/cursos/{idCurso}/resenias publica reseña exitosa.
+     */
     @Test
     @DisplayName("REST-RES-02: POST /api/cursos/{idCurso}/resenias publica reseña exitosa")
     void testRegistrarResenia() throws Exception {
@@ -77,6 +95,9 @@ public class ReseniaCursoControllerTest {
         verify(reseniaCursoService, times(1)).registrarResenia(eq(10), any(RegistrarReseniaRequestDTO.class));
     }
 
+    /**
+     * Caso de prueba: REST-RES-03: Manejo de RuntimeException devuelve badRequest.
+     */
     @Test
     @DisplayName("REST-RES-03: Manejo de RuntimeException devuelve badRequest")
     void testErrorResenia() throws Exception {

@@ -27,25 +27,40 @@ import com.skillup.api.rest.repository.EstudianteRepository;
 import com.skillup.api.rest.repository.OpcionPreguntaRepository;
 import com.skillup.api.rest.repository.RespuestaEstudianteRepository;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Respuesta Estudiante Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class RespuestaEstudianteServiceTest {
 
+    /** Dependencia o dato de prueba para respuesta repository. */
     @Mock
     private RespuestaEstudianteRepository respuestaRepository;
 
+    /** Dependencia o dato de prueba para estudiante repository. */
     @Mock
     private EstudianteRepository estudianteRepository;
 
+    /** Dependencia o dato de prueba para opcion pregunta repository. */
     @Mock
     private OpcionPreguntaRepository opcionPreguntaRepository;
 
+    /** Dependencia o dato de prueba para respuesta estudiante service. */
     @InjectMocks
     private RespuestaEstudianteService respuestaEstudianteService;
 
+    /** Dependencia o dato de prueba para respuesta. */
     private RespuestaEstudiante respuesta;
+    /** Dependencia o dato de prueba para estudiante. */
     private Estudiante estudiante;
+    /** Dependencia o dato de prueba para opcion. */
     private OpcionPregunta opcion;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         estudiante = new Estudiante();
@@ -64,6 +79,9 @@ public class RespuestaEstudianteServiceTest {
         respuesta.setEstado(1);
     }
 
+    /**
+     * Caso de prueba: CP-RESP-01: Listar respuestas retorna colección completa.
+     */
     @Test
     @DisplayName("CP-RESP-01: Listar respuestas retorna colección completa")
     void testListarRespuestas() {
@@ -76,6 +94,9 @@ public class RespuestaEstudianteServiceTest {
         assertEquals("Opción seleccionada: A", resultado.get(0).getTextoRespuesta());
     }
 
+    /**
+     * Caso de prueba: CP-RESP-02: Buscar por ID existente retorna la respuesta.
+     */
     @Test
     @DisplayName("CP-RESP-02: Buscar por ID existente retorna la respuesta")
     void testBuscarPorId_Existente() {
@@ -87,6 +108,9 @@ public class RespuestaEstudianteServiceTest {
         assertEquals(50, resultado.getIdRespEstudiante());
     }
 
+    /**
+     * Caso de prueba: CP-RESP-03 [Negativo]: Buscar ID inexistente lanza IllegalArgumentException.
+     */
     @Test
     @DisplayName("CP-RESP-03 [Negativo]: Buscar ID inexistente lanza IllegalArgumentException")
     void testBuscarPorId_Inexistente() {
@@ -97,6 +121,9 @@ public class RespuestaEstudianteServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-RESP-04: Guardar respuesta exitosa valida relaciones y persiste entidad.
+     */
     @Test
     @DisplayName("CP-RESP-04: Guardar respuesta exitosa valida relaciones y persiste entidad")
     void testGuardarRespuesta_Exitoso() {
@@ -111,6 +138,9 @@ public class RespuestaEstudianteServiceTest {
         verify(respuestaRepository).save(respuesta);
     }
 
+    /**
+     * Caso de prueba: CP-RESP-05 [Negativo]: Guardar respuesta con puntaje negativo lanza IllegalStateException.
+     */
     @Test
     @DisplayName("CP-RESP-05 [Negativo]: Guardar respuesta con puntaje negativo lanza IllegalStateException")
     void testGuardarRespuesta_PuntajeNegativo() {
@@ -121,6 +151,9 @@ public class RespuestaEstudianteServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-RESP-06 [Negativo]: Guardar respuesta sin texto lanza IllegalArgumentException.
+     */
     @Test
     @DisplayName("CP-RESP-06 [Negativo]: Guardar respuesta sin texto lanza IllegalArgumentException")
     void testGuardarRespuesta_SinTexto() {
@@ -131,6 +164,9 @@ public class RespuestaEstudianteServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-RESP-07: Eliminar respuesta aplica baja lógica.
+     */
     @Test
     @DisplayName("CP-RESP-07: Eliminar respuesta aplica baja lógica")
     void testEliminarRespuesta_Exitoso() {
@@ -142,6 +178,9 @@ public class RespuestaEstudianteServiceTest {
         verify(respuestaRepository).save(respuesta);
     }
 
+    /**
+     * Caso de prueba: CP-RESP-08 [Negativo]: Eliminar respuesta ya eliminada lanza IllegalStateException.
+     */
     @Test
     @DisplayName("CP-RESP-08 [Negativo]: Eliminar respuesta ya eliminada lanza IllegalStateException")
     void testEliminarRespuesta_YaEliminada() {

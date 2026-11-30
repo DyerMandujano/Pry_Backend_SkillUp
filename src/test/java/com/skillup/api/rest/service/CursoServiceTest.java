@@ -29,23 +29,36 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.ParameterMode;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Curso Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class CursoServiceTest {
 
+    /** Dependencia o dato de prueba para curso repository. */
     @Mock
     private CursoRepository cursoRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para curso service. */
     @InjectMocks
     private CursoService cursoService;
 
+    /** Dependencia o dato de prueba para curso prueba. */
     private Curso cursoPrueba;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         cursoPrueba = new Curso();
@@ -62,6 +75,9 @@ public class CursoServiceTest {
         cursoPrueba.setEstado(1);
     }
 
+    /**
+     * Caso de prueba: CP-CURSO-01: Listar cursos retorna lista completa de la BD.
+     */
     @Test
     @DisplayName("CP-CURSO-01: Listar cursos retorna lista completa de la BD")
     void testListarCursos_RetornaLista() {
@@ -79,6 +95,9 @@ public class CursoServiceTest {
         verify(cursoRepository).findAll();
     }
 
+    /**
+     * Caso de prueba: CP-CURSO-02: Obtener curso por ID existente retorna la entidad correspondiente.
+     */
     @Test
     @DisplayName("CP-CURSO-02: Obtener curso por ID existente retorna la entidad correspondiente")
     void testObtenerCursoPorId_Existente() {
@@ -92,6 +111,9 @@ public class CursoServiceTest {
         verify(cursoRepository).findById(1);
     }
 
+    /**
+     * Caso de prueba: CP-CURSO-03: Obtener curso por ID inexistente retorna null.
+     */
     @Test
     @DisplayName("CP-CURSO-03: Obtener curso por ID inexistente retorna null")
     void testObtenerCursoPorId_NoExistente() {
@@ -103,6 +125,9 @@ public class CursoServiceTest {
         verify(cursoRepository).findById(999);
     }
 
+    /**
+     * Caso de prueba: CP-CURSO-04: Insertar curso delega correctamente al SP_InsertCurso.
+     */
     @Test
     @DisplayName("CP-CURSO-04: Insertar curso delega correctamente al SP_InsertCurso")
     void testInsertarCurso() {
@@ -116,6 +141,9 @@ public class CursoServiceTest {
         verify(storedProcedureQuery).execute();
     }
 
+    /**
+     * Caso de prueba: CP-CURSO-05: Actualizar curso delega al SP_UpdateCursoPorID.
+     */
     @Test
     @DisplayName("CP-CURSO-05: Actualizar curso delega al SP_UpdateCursoPorID")
     void testActualizarCurso() {
@@ -129,6 +157,9 @@ public class CursoServiceTest {
         verify(storedProcedureQuery).execute();
     }
 
+    /**
+     * Caso de prueba: CP-CURSO-06: Eliminar curso ejecuta SP_DeleteCursoPorID con ID de curso.
+     */
     @Test
     @DisplayName("CP-CURSO-06: Eliminar curso ejecuta SP_DeleteCursoPorID con ID de curso")
     void testEliminarCurso() {

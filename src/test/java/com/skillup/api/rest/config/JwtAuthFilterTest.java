@@ -13,17 +13,30 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 import com.skillup.api.rest.service.JwtTokenService;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Jwt Auth Filter.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 public class JwtAuthFilterTest {
 
+    /** Dependencia o dato de prueba para jwt token service. */
     private JwtTokenService jwtTokenService;
+    /** Dependencia o dato de prueba para filter. */
     private JwtAuthFilter filter;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         jwtTokenService = new JwtTokenService("ClaveSecretaDePruebaParaJwtAuthFilter2026!", 3_600_000L);
         filter = new JwtAuthFilter(jwtTokenService);
     }
 
+    /**
+     * Caso de prueba: RBAC-01: Permite rutas públicas sin token (catálogo de cursos, login, uploads).
+     */
     @Test
     @DisplayName("RBAC-01: Permite rutas públicas sin token (catálogo de cursos, login, uploads)")
     void testPublicRoutesAllowedWithoutToken() throws Exception {
@@ -45,6 +58,9 @@ public class JwtAuthFilterTest {
         }
     }
 
+    /**
+     * Caso de prueba: RBAC-02: /api/admin/** exige JWT (401 sin token) y rol admin (403 para estudiante/docente, 200 para admin).
+     */
     @Test
     @DisplayName("RBAC-02: /api/admin/** exige JWT (401 sin token) y rol admin (403 para estudiante/docente, 200 para admin)")
     void testAdminEndpointsProtection() throws Exception {
@@ -81,6 +97,9 @@ public class JwtAuthFilterTest {
         assertNotNull(chainAdmin.getRequest());
     }
 
+    /**
+     * Caso de prueba: RBAC-03 [H05]: Bloquea /api/respuestas, /api/opcionpreguntas y /api/cursos/upload para estudiantes.
+     */
     @Test
     @DisplayName("RBAC-03 [H05]: Bloquea /api/respuestas, /api/opcionpreguntas y /api/cursos/upload para estudiantes")
     void testBlockExamTamperingAndUploadsForStudent() throws Exception {
@@ -110,6 +129,9 @@ public class JwtAuthFilterTest {
         assertNotNull(chainUpload.getRequest());
     }
 
+    /**
+     * Caso de prueba: RBAC-04 [IDOR]: Bloquea acceso a perfil y certificados de otro usuario/estudiante con 403.
+     */
     @Test
     @DisplayName("RBAC-04 [IDOR]: Bloquea acceso a perfil y certificados de otro usuario/estudiante con 403")
     void testIdorOwnershipChecks() throws Exception {
@@ -148,6 +170,9 @@ public class JwtAuthFilterTest {
         assertTrue(ownCertChain.getRequest() != null);
     }
 
+    /**
+     * Caso de prueba: RBAC-05 [H08]: Protege /uploads/pago_* con JWT (401 anónimo, 403 docente) dejando portadas públicas.
+     */
     @Test
     @DisplayName("RBAC-05 [H08]: Protege /uploads/pago_* con JWT (401 anónimo, 403 docente) dejando portadas públicas")
     void testPaymentVoucherUploadProtection() throws Exception {
@@ -185,6 +210,9 @@ public class JwtAuthFilterTest {
         assertNotNull(chainAdmin.getRequest());
     }
 
+    /**
+     * Caso de prueba: RBAC-06 [H21]: /api/lecciones/transcripcion-youtube restringido a docente y admin.
+     */
     @Test
     @DisplayName("RBAC-06 [H21]: /api/lecciones/transcripcion-youtube restringido a docente y admin")
     void testYoutubeTranscriptEndpointRestricted() throws Exception {
@@ -205,6 +233,9 @@ public class JwtAuthFilterTest {
         assertNotNull(chainDoc.getRequest());
     }
 
+    /**
+     * Caso de prueba: RBAC-07 [HU-22 Correo OTP]: /recuperar-password/solicitar es público y /cambiar-password exige JWT.
+     */
     @Test
     @DisplayName("RBAC-07 [HU-22 Correo OTP]: /recuperar-password/solicitar es público y /cambiar-password exige JWT")
     void testRecoveryAndAuthenticatedPasswordChangeRoutes() throws Exception {

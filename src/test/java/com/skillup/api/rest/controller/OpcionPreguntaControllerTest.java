@@ -23,24 +23,39 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Opcion Pregunta Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class OpcionPreguntaControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para opcion pregunta service. */
     @Mock
     private OpcionPreguntaService opcionPreguntaService;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private OpcionPreguntaController controller;
 
+    /** Dependencia o dato de prueba para object mapper. */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Caso de prueba: REST-OPC-01: GET /api/opcionpreguntas retorna lista de opciones.
+     */
     @Test
     @DisplayName("REST-OPC-01: GET /api/opcionpreguntas retorna lista de opciones")
     void testListarOpciones() throws Exception {
@@ -58,6 +73,9 @@ public class OpcionPreguntaControllerTest {
         verify(opcionPreguntaService, times(1)).listarOpcionPreguntas();
     }
 
+    /**
+     * Caso de prueba: REST-OPC-02: GET /api/opcionpreguntas/{id} retorna opción si existe.
+     */
     @Test
     @DisplayName("REST-OPC-02: GET /api/opcionpreguntas/{id} retorna opción si existe")
     void testBuscarPorId() throws Exception {
@@ -74,6 +92,9 @@ public class OpcionPreguntaControllerTest {
         verify(opcionPreguntaService, times(1)).buscarPorId(3);
     }
 
+    /**
+     * Caso de prueba: REST-OPC-03: POST /api/opcionpreguntas crea opción exitosamente.
+     */
     @Test
     @DisplayName("REST-OPC-03: POST /api/opcionpreguntas crea opción exitosamente")
     void testCrearOpcion() throws Exception {
@@ -96,6 +117,9 @@ public class OpcionPreguntaControllerTest {
         verify(opcionPreguntaService, times(1)).guardarOpcionPregunta(any(OpcionPregunta.class));
     }
 
+    /**
+     * Caso de prueba: REST-OPC-04: DELETE /api/opcionpreguntas/{id} elimina opción correctamente.
+     */
     @Test
     @DisplayName("REST-OPC-04: DELETE /api/opcionpreguntas/{id} elimina opción correctamente")
     void testEliminarOpcion() throws Exception {

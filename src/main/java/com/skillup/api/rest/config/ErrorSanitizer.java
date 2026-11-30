@@ -24,6 +24,9 @@ public final class ErrorSanitizer {
             "at com.", "at org.", "at java."
     );
 
+    /**
+     * Crea una nueva instancia de {@link ErrorSanitizer} inicializando sus dependencias o atributos.
+     */
     private ErrorSanitizer() {
     }
 
@@ -56,6 +59,11 @@ public final class ErrorSanitizer {
         return mensaje.trim();
     }
 
+    /**
+     * Verifica si es excepcion tecnica.
+     * @param e parámetro de entrada (e).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private static boolean esExcepcionTecnica(Throwable e) {
         Throwable cursor = e;
         int profundidad = 0;

@@ -19,18 +19,29 @@ import jakarta.persistence.StoredProcedureQuery;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Evaluacion Curso Repository Impl.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class EvaluacionCursoRepositoryImplTest {
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para query. */
     @Mock
     private StoredProcedureQuery query;
 
+    /** Dependencia o dato de prueba para repository. */
     @InjectMocks
     private EvaluacionCursoRepositoryImpl repository;
 
+    /**
+     * Caso de prueba: REPO-EVAL-01: Mapeo correcto de SP_ListarEvaluacionCurso.
+     */
     @Test
     @DisplayName("REPO-EVAL-01: Mapeo correcto de SP_ListarEvaluacionCurso")
     void testListarEvaluacionPorSeccion() {

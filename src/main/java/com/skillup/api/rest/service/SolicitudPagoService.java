@@ -30,32 +30,50 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Solicitud Pago Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class SolicitudPagoService {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(SolicitudPagoService.class);
 
+    /** Referencia configurada para solicitud pago repository. */
     @Autowired
     private SolicitudPagoRepository solicitudPagoRepository;
 
+    /** Referencia configurada para file storage service. */
     @Autowired
     private FileStorageService fileStorageService;
 
+    /** Referencia configurada para estudiante repository. */
     @Autowired
     private EstudianteRepository estudianteRepository;
 
+    /** Referencia configurada para persona repository. */
     @Autowired
     private PersonaRepository personaRepository;
 
+    /** Referencia configurada para usuario repository. */
     @Autowired
     private UsuarioRepository usuarioRepository;
 
+    /** Referencia configurada para matricula repository. */
     @Autowired
     private MatriculaRepository matriculaRepository;
 
+    /** Referencia configurada para entity manager. */
     @PersistenceContext
     private EntityManager entityManager;
 
+    /**
+     * Lista solicitudes.
+     * @param estadoFiltro parámetro de entrada (estado filtro).
+     * @return resultado de tipo {@code List<SolicitudPagoResponseDTO>} producido por la operación.
+     */
     public List<SolicitudPagoResponseDTO> listarSolicitudes(String estadoFiltro) {
         List<SolicitudPago> lista;
         if (estadoFiltro != null && !estadoFiltro.trim().isEmpty() && !estadoFiltro.equalsIgnoreCase("todos")) {
@@ -77,6 +95,11 @@ public class SolicitudPagoService {
         return resultado;
     }
 
+    /**
+     * Lista solicitudes por estudiante.
+     * @param idEstudiante parámetro de entrada (id estudiante).
+     * @return resultado de tipo {@code List<SolicitudPagoResponseDTO>} producido por la operación.
+     */
     public List<SolicitudPagoResponseDTO> listarSolicitudesPorEstudiante(int idEstudiante) {
         List<SolicitudPago> lista = solicitudPagoRepository.findByIdEstudianteOrderByFechaSubidaDesc(idEstudiante);
         List<SolicitudPagoResponseDTO> resultado = new ArrayList<>();
@@ -86,6 +109,13 @@ public class SolicitudPagoService {
         return resultado;
     }
 
+    /**
+     * Convierte una entidad {@link SolicitudPago} en su DTO de respuesta enriquecido
+     * con los datos personales y de acceso del estudiante asociado.
+     *
+     * @param sp entidad de solicitud de pago persistida.
+     * @return DTO listo para serialización REST.
+     */
     private SolicitudPagoResponseDTO convertirADTO(SolicitudPago sp) {
         SolicitudPagoResponseDTO dto = new SolicitudPagoResponseDTO();
         dto.setIdSolicitud(sp.getIdSolicitud());
@@ -100,38 +130,70 @@ public class SolicitudPagoService {
         dto.setImagenComprobante(sp.getImagenComprobante());
         dto.setEstado(sp.getEstado());
 
-        try {
-            Estudiante est = entityManager.find(Estudiante.class, sp.getIdEstudiante());
-            if (est != null) {
-                Persona p = entityManager.find(Persona.class, est.getIdPersona());
-                if (p != null) {
-                    dto.setEstudianteNombre(p.getNombres() + " " + p.getApellidos());
-                    dto.setEstudianteDni(p.getDni());
-                }
-                TypedQuery<Usuario> uQuery = entityManager.createQuery(
-                    "SELECT u FROM Usuario u WHERE u.idPersona = :idp", Usuario.class
-                );
-                uQuery.setParameter("idp", est.getIdPersona());
-                List<Usuario> uList = uQuery.getResultList();
-                if (!uList.isEmpty()) {
-                    dto.setUsername(uList.get(0).getUsername());
-                    if (dto.getIdUsuario() == null) {
-                        dto.setIdUsuario(uList.get(0).getIdUsuario());
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.debug("No se pudo completar el enriquecimiento de solicitud id={}: {}", sp.getIdSolicitud(), e.getMessage());
-        }
+        enriquecerDatosEstudiante(dto, sp);
         return dto;
     }
 
+    /**
+     * Completa en el DTO el nombre, DNI y credenciales del estudiante sin interrumpir el listado
+     * si faltara alguna relación auxiliar.
+     *
+     * @param dto DTO destino a enriquecer.
+     * @param sp  solicitud de pago origen.
+     */
+    private void enriquecerDatosEstudiante(SolicitudPagoResponseDTO dto, SolicitudPago sp) {
+        try {
+            Estudiante est = entityManager.find(Estudiante.class, sp.getIdEstudiante());
+            if (est == null) {
+                return;
+            }
+            Persona p = entityManager.find(Persona.class, est.getIdPersona());
+            if (p != null) {
+                dto.setEstudianteNombre(p.getNombres() + " " + p.getApellidos());
+                dto.setEstudianteDni(p.getDni());
+            }
+            asignarUsuarioAsociado(dto, est.getIdPersona());
+        } catch (Exception e) {
+            log.debug("No se pudo completar el enriquecimiento de solicitud id={}: {}", sp.getIdSolicitud(), e.getMessage());
+        }
+    }
+
+    /**
+     * Consulta el usuario asociado a la persona para completar el nombre de usuario y su identificador.
+     *
+     * @param dto       DTO destino a actualizar.
+     * @param idPersona identificador de la persona propietaria de la solicitud.
+     */
+    private void asignarUsuarioAsociado(SolicitudPagoResponseDTO dto, int idPersona) {
+        TypedQuery<Usuario> uQuery = entityManager.createQuery(
+            "SELECT u FROM Usuario u WHERE u.idPersona = :idp", Usuario.class
+        );
+        uQuery.setParameter("idp", idPersona);
+        List<Usuario> uList = uQuery.getResultList();
+        if (uList.isEmpty()) {
+            return;
+        }
+        dto.setUsername(uList.get(0).getUsername());
+        if (dto.getIdUsuario() == null) {
+            dto.setIdUsuario(uList.get(0).getIdUsuario());
+        }
+    }
+
+    /**
+     * Aprueba solicitud.
+     * @param idSolicitud parámetro de entrada (id solicitud).
+     * @return resultado de tipo {@code SolicitudPago} producido por la operación.
+     */
     @Transactional
     public SolicitudPago aprobarSolicitud(int idSolicitud) {
         SolicitudPago solicitud = solicitudPagoRepository.findById(idSolicitud)
             .orElseThrow(() -> new RuntimeException("No se encontró la solicitud de pago con ID: " + idSolicitud));
 
         if (!"Pendiente".equalsIgnoreCase(solicitud.getEstado())) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Solo se pueden aprobar solicitudes en estado Pendiente.");
         }
 
@@ -171,9 +233,19 @@ public class SolicitudPagoService {
         return solicitud;
     }
 
+    /**
+     * Rechaza solicitud.
+     * @param idSolicitud parámetro de entrada (id solicitud).
+     * @param observacion parámetro de entrada (observacion).
+     * @return resultado de tipo {@code SolicitudPago} producido por la operación.
+     */
     @Transactional
     public SolicitudPago rechazarSolicitud(int idSolicitud, String observacion) {
         if (observacion == null || observacion.trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El motivo u observación de rechazo es obligatorio");
         }
 
@@ -181,6 +253,10 @@ public class SolicitudPagoService {
             .orElseThrow(() -> new RuntimeException("No se encontró la solicitud de pago con ID: " + idSolicitud));
 
         if (!"Pendiente".equalsIgnoreCase(solicitud.getEstado())) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Solo se pueden rechazar solicitudes en estado Pendiente.");
         }
 
@@ -194,15 +270,32 @@ public class SolicitudPagoService {
         return rechazada;
     }
 
+    /**
+     * Registra solicitud.
+     * @param solicitud parámetro de entrada (solicitud).
+     * @return resultado de tipo {@code SolicitudPago} producido por la operación.
+     */
     @Transactional
     public SolicitudPago registrarSolicitud(SolicitudPago solicitud) {
         if (solicitud == null) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Los datos de la solicitud son obligatorios");
         }
         if (solicitud.getNumOperacion() == null || solicitud.getNumOperacion().trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El número de operación es obligatorio");
         }
         if (solicitud.getMonto() == null || solicitud.getMonto().compareTo(BigDecimal.ZERO) <= 0) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El monto debe ser mayor a 0");
         }
 
@@ -226,12 +319,24 @@ public class SolicitudPagoService {
             MultipartFile comprobante) {
 
         if (numOperacion == null || numOperacion.trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El número de operación es obligatorio");
         }
         if (monto == null || monto.compareTo(BigDecimal.ZERO) <= 0) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El monto debe ser mayor a 0");
         }
         if (metodoPago == null || metodoPago.trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El método de pago es obligatorio");
         }
 
@@ -257,6 +362,10 @@ public class SolicitudPagoService {
                 sp.setImagenComprobante("uploads/" + safeName);
             } catch (IOException e) {
                 log.error("Error al almacenar comprobante para idEstudiante={}: {}", idEstudiante, e.getMessage());
+                /**
+                 * Runtime exception.
+                 * @return resultado de tipo {@code throw new} producido por la operación.
+                 */
                 throw new RuntimeException("Error al guardar el comprobante de pago.");
             }
         }
@@ -264,6 +373,11 @@ public class SolicitudPagoService {
         return solicitudPagoRepository.save(sp);
     }
 
+    /**
+     * Valida operacion no duplicada.
+     * @param metodoPago parámetro de entrada (metodo pago).
+     * @param numOperacion parámetro de entrada (num operacion).
+     */
     private void validarOperacionNoDuplicada(String metodoPago, String numOperacion) {
         String op = numOperacion.trim();
         boolean existe;
@@ -274,6 +388,10 @@ public class SolicitudPagoService {
             existe = solicitudPagoRepository.existsByNumOperacionIgnoreCaseAndEstadoNot(op, "Rechazado");
         }
         if (existe) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Este número de operación ya fue registrado en otra solicitud.");
         }
     }

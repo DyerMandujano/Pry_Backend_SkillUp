@@ -24,21 +24,34 @@ import com.skillup.api.rest.model.PreguntaEvaluacion;
 import com.skillup.api.rest.repository.OpcionPreguntaRepository;
 import com.skillup.api.rest.repository.PreguntaEvaluacionRepository;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Opcion Pregunta Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class OpcionPreguntaServiceTest {
 
+    /** Dependencia o dato de prueba para opcion pregunta repository. */
     @Mock
     private OpcionPreguntaRepository opcionPreguntaRepository;
 
+    /** Dependencia o dato de prueba para pregunta evaluacion repository. */
     @Mock
     private PreguntaEvaluacionRepository preguntaEvaluacionRepository;
 
+    /** Dependencia o dato de prueba para opcion pregunta service. */
     @InjectMocks
     private OpcionPreguntaService opcionPreguntaService;
 
+    /** Dependencia o dato de prueba para opcion. */
     private OpcionPregunta opcion;
+    /** Dependencia o dato de prueba para pregunta. */
     private PreguntaEvaluacion pregunta;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         pregunta = new PreguntaEvaluacion();
@@ -52,6 +65,9 @@ public class OpcionPreguntaServiceTest {
         opcion.setEstado(1);
     }
 
+    /**
+     * Caso de prueba: CP-OPCION-01: Listar opciones retorna lista de la BD.
+     */
     @Test
     @DisplayName("CP-OPCION-01: Listar opciones retorna lista de la BD")
     void testListarOpciones() {
@@ -64,6 +80,9 @@ public class OpcionPreguntaServiceTest {
         assertEquals("Compilador Just-In-Time", resultado.get(0).getOpcion());
     }
 
+    /**
+     * Caso de prueba: CP-OPCION-02: Buscar por ID existente retorna la opción.
+     */
     @Test
     @DisplayName("CP-OPCION-02: Buscar por ID existente retorna la opción")
     void testBuscarPorId_Existente() {
@@ -75,6 +94,9 @@ public class OpcionPreguntaServiceTest {
         assertEquals(100, resultado.getIdOpcPregunta());
     }
 
+    /**
+     * Caso de prueba: CP-OPCION-03 [Negativo]: Buscar opción inexistente lanza IllegalArgumentException.
+     */
     @Test
     @DisplayName("CP-OPCION-03 [Negativo]: Buscar opción inexistente lanza IllegalArgumentException")
     void testBuscarPorId_NoExiste() {
@@ -85,6 +107,9 @@ public class OpcionPreguntaServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-OPCION-04: Guardar opción exitosamente vincula con pregunta y asigna estado 1.
+     */
     @Test
     @DisplayName("CP-OPCION-04: Guardar opción exitosamente vincula con pregunta y asigna estado 1")
     void testGuardarOpcion_Exitoso() {
@@ -98,6 +123,9 @@ public class OpcionPreguntaServiceTest {
         verify(opcionPreguntaRepository).save(opcion);
     }
 
+    /**
+     * Caso de prueba: CP-OPCION-05 [Negativo]: Guardar opción sin texto lanza IllegalArgumentException.
+     */
     @Test
     @DisplayName("CP-OPCION-05 [Negativo]: Guardar opción sin texto lanza IllegalArgumentException")
     void testGuardarOpcion_SinTexto() {
@@ -109,6 +137,9 @@ public class OpcionPreguntaServiceTest {
         assertEquals("Campo opcion debe estar lleno", ex.getMessage());
     }
 
+    /**
+     * Caso de prueba: CP-OPCION-06 [Negativo]: Guardar opción con texto mayor a 100 caracteres lanza IllegalStateException.
+     */
     @Test
     @DisplayName("CP-OPCION-06 [Negativo]: Guardar opción con texto mayor a 100 caracteres lanza IllegalStateException")
     void testGuardarOpcion_TextoLargo() {
@@ -119,6 +150,9 @@ public class OpcionPreguntaServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-OPCION-07: Actualizar opción modifica campos y guarda.
+     */
     @Test
     @DisplayName("CP-OPCION-07: Actualizar opción modifica campos y guarda")
     void testActualizarOpcion_Exitoso() {
@@ -138,6 +172,9 @@ public class OpcionPreguntaServiceTest {
         verify(opcionPreguntaRepository).save(any(OpcionPregunta.class));
     }
 
+    /**
+     * Caso de prueba: CP-OPCION-08: Eliminar opción aplica baja lógica (estado = 0).
+     */
     @Test
     @DisplayName("CP-OPCION-08: Eliminar opción aplica baja lógica (estado = 0)")
     void testEliminarOpcion_Exitoso() {
@@ -149,6 +186,9 @@ public class OpcionPreguntaServiceTest {
         verify(opcionPreguntaRepository).save(opcion);
     }
 
+    /**
+     * Caso de prueba: CP-OPCION-09 [Negativo]: Eliminar opción ya eliminada lanza IllegalStateException.
+     */
     @Test
     @DisplayName("CP-OPCION-09 [Negativo]: Eliminar opción ya eliminada lanza IllegalStateException")
     void testEliminarOpcion_YaEliminada() {

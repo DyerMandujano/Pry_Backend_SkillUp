@@ -16,12 +16,19 @@ import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.model.Docente;
 import com.skillup.api.rest.service.DocenteService;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Docente Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/docentes")
 public class DocenteController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(DocenteController.class);
     
+    /** Referencia configurada para docente service. */
     @Autowired
     private DocenteService docenteService;
     

@@ -26,28 +26,44 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Certificado Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class CertificadoControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para certificado service. */
     @Mock
     private CertificadoService certificadoService;
 
+    /** Dependencia o dato de prueba para certificado repository. */
     @Mock
     private CertificadoRepository certificadoRepository;
 
+    /** Dependencia o dato de prueba para evaluacion curso service. */
     @Mock
     private EvaluacionCursoService evaluacionCursoService;
 
+    /** Dependencia o dato de prueba para certificado controller. */
     @InjectMocks
     private CertificadoController certificadoController;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(certificadoController).build();
     }
 
+    /**
+     * Caso de prueba: REST-CERT-01: GET /api/certificados/estudiante/{id} lista certificados.
+     */
     @Test
     @DisplayName("REST-CERT-01: GET /api/certificados/estudiante/{id} lista certificados")
     void testListarCertificadosPorEstudiante() throws Exception {
@@ -65,6 +81,9 @@ public class CertificadoControllerTest {
         verify(certificadoService, times(1)).listarCertificados(10);
     }
 
+    /**
+     * Caso de prueba: REST-CERT-02: POST /api/certificados/generar falla si no ha aprobado evaluacion.
+     */
     @Test
     @DisplayName("REST-CERT-02: POST /api/certificados/generar falla si no ha aprobado evaluacion")
     void testGenerarNoAprobado() throws Exception {
@@ -77,6 +96,9 @@ public class CertificadoControllerTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Debes contestar todas las preguntas")));
     }
 
+    /**
+     * Caso de prueba: REST-CERT-03: POST /api/certificados/generar retorna certificado existente si ya fue generado.
+     */
     @Test
     @DisplayName("REST-CERT-03: POST /api/certificados/generar retorna certificado existente si ya fue generado")
     void testGenerarExistente() throws Exception {
@@ -93,6 +115,9 @@ public class CertificadoControllerTest {
                 .andExpect(jsonPath("$.codigoCertificado").value("CERT-EXISTENTE"));
     }
 
+    /**
+     * Caso de prueba: REST-CERT-04: POST /api/certificados/generar genera y guarda nuevo certificado.
+     */
     @Test
     @DisplayName("REST-CERT-04: POST /api/certificados/generar genera y guarda nuevo certificado")
     void testGenerarNuevoExitoso() throws Exception {

@@ -21,22 +21,36 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Evaluacion Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class EvaluacionControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para evaluacion service. */
     @Mock
     private EvaluacionService evaluacionService;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private EvaluacionController controller;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Caso de prueba: REST-EVAL-01: GET /api/evaluaciones/seccion/{idSeccion} retorna evaluaciones.
+     */
     @Test
     @DisplayName("REST-EVAL-01: GET /api/evaluaciones/seccion/{idSeccion} retorna evaluaciones")
     void testListarPorSeccion() throws Exception {

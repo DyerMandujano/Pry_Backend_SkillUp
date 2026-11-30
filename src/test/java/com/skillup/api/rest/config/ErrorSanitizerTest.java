@@ -7,8 +7,16 @@ import java.sql.SQLException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Error Sanitizer.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 public class ErrorSanitizerTest {
 
+    /**
+     * Caso de prueba: ERR-01 [H18]: Oculta mensajes técnicos de SQL Server, JDBC, Hibernate y Java.
+     */
     @Test
     @DisplayName("ERR-01 [H18]: Oculta mensajes técnicos de SQL Server, JDBC, Hibernate y Java")
     void testOcultaErroresInternos() {
@@ -21,6 +29,9 @@ public class ErrorSanitizerTest {
         assertEquals("Error seguro", ErrorSanitizer.sanitizar(new NullPointerException("cannot invoke x"), "Error seguro"));
     }
 
+    /**
+     * Caso de prueba: ERR-02 [H18]: Conserva mensajes amigables de validación de negocio.
+     */
     @Test
     @DisplayName("ERR-02 [H18]: Conserva mensajes amigables de validación de negocio")
     void testConservaMensajesDeNegocio() {

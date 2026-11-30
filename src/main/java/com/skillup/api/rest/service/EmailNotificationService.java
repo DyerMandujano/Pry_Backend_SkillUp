@@ -23,23 +23,32 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Service
 public class EmailNotificationService {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(EmailNotificationService.class);
+    /** Referencia configurada para object mapper. */
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    /** Referencia configurada para brevo endpoint. */
     private static final URI BREVO_ENDPOINT = URI.create("https://api.brevo.com/v3/smtp/email");
+    /** Referencia configurada para resend endpoint. */
     private static final URI RESEND_ENDPOINT = URI.create("https://api.resend.com/emails");
 
+    /** Referencia configurada para provider. */
     @Value("${app.security.mail.provider:brevo}")
     private String provider = "brevo";
 
+    /** Referencia configurada para api key. */
     @Value("${app.security.mail.api-key:}")
     private String apiKey = "";
 
+    /** Referencia configurada para from email. */
     @Value("${app.security.mail.from-email:}")
     private String fromEmail = "";
 
+    /** Referencia configurada para from name. */
     @Value("${app.security.mail.from-name:SkillUp Soporte}")
     private String fromName = "SkillUp Soporte";
 
+    /** Referencia configurada para logo url. */
     @Value("${app.security.mail.logo-url:https://proyecto-front-end-skill-up-two.vercel.app/img/logo-skillup.png}")
     private String logoUrl = "https://proyecto-front-end-skill-up-two.vercel.app/img/logo-skillup.png";
 
@@ -48,32 +57,66 @@ public class EmailNotificationService {
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
 
+    /**
+     * Asigna provider.
+     * @param provider parámetro de entrada (provider).
+     */
     public void setProvider(String provider) {
         this.provider = provider;
     }
 
+    /**
+     * Asigna api key.
+     * @param apiKey parámetro de entrada (api key).
+     */
     public void setApiKey(String apiKey) {
         this.apiKey = apiKey;
     }
 
+    /**
+     * Asigna from email.
+     * @param fromEmail parámetro de entrada (from email).
+     */
     public void setFromEmail(String fromEmail) {
         this.fromEmail = fromEmail;
     }
 
+    /**
+     * Asigna from name.
+     * @param fromName parámetro de entrada (from name).
+     */
     public void setFromName(String fromName) {
         this.fromName = fromName;
     }
 
+    /**
+     * Verifica si configured.
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     public boolean isConfigured() {
         return apiKey != null && !apiKey.isBlank()
                 && fromEmail != null && !fromEmail.isBlank();
     }
 
+    /**
+     * Envía codigo recuperacion.
+     * @param destino parámetro de entrada (destino).
+     * @param codigoOtp parámetro de entrada (codigo otp).
+     * @param minutosValidez parámetro de entrada (minutos validez).
+     */
     public void enviarCodigoRecuperacion(String destino, String codigoOtp, int minutosValidez) {
         if (!isConfigured()) {
+            /**
+             * Illegal state exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new IllegalStateException("El servicio de correo no está configurado en el servidor.");
         }
         if (destino == null || destino.isBlank() || codigoOtp == null || codigoOtp.isBlank()) {
+            /**
+             * Illegal argument exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new IllegalArgumentException("Destino y código OTP son obligatorios.");
         }
 
@@ -145,12 +188,20 @@ public class EmailNotificationService {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 log.error("Error al enviar correo OTP mediante proveedor={} status={}", prov, response.statusCode());
+                /**
+                 * Runtime exception.
+                 * @return resultado de tipo {@code throw new} producido por la operación.
+                 */
                 throw new RuntimeException("No se pudo enviar el correo de verificación en este momento.");
             }
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
             log.error("Fallo de comunicación al enviar correo OTP: {}", e.getMessage());
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("No se pudo enviar el correo de verificación en este momento.");
         }
     }

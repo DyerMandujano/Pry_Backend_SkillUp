@@ -13,12 +13,23 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.StoredProcedureQuery;
 
 
+/**
+ * Repositorio Spring Data JPA para el acceso a datos de la entidad Certificado Repository Impl.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Repository
 public class CertificadoRepositoryImpl implements CertificadoPorEstudianteRepository {
 	
+    /** Referencia configurada para entity manager. */
 	@PersistenceContext
     private EntityManager entityManager;
 
+    /**
+     * Consulta JPA: Lista certificados por estudiante.
+     * @param idEstudiante parámetro de entrada (id estudiante).
+     * @return resultado de tipo {@code List<CertificadoPorEstudiante>} producido por la operación.
+     */
     @Override
     public List<CertificadoPorEstudiante> listarCertificadosPorEstudiante(int idEstudiante) {
 

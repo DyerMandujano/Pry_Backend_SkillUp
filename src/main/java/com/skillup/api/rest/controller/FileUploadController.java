@@ -35,14 +35,23 @@ import jakarta.servlet.http.HttpServletRequest;
 @RestController
 public class FileUploadController {
 
+    /** Referencia configurada para log. */
     private static final Logger log = LoggerFactory.getLogger(FileUploadController.class);
 
+    /** Referencia configurada para file storage service. */
     @Autowired
     private FileStorageService fileStorageService;
 
+    /** Referencia configurada para solicitud pago repository. */
     @Autowired(required = false)
     private SolicitudPagoRepository solicitudPagoRepository;
 
+    /**
+     * Endpoint REST: servir archivo.
+     * @param fileName parámetro de entrada (file name).
+     * @param request parámetro de entrada (request).
+     * @return resultado de tipo {@code ResponseEntity<byte[]>} producido por la operación.
+     */
     @GetMapping("/uploads/{fileName:.+}")
     public ResponseEntity<byte[]> servirArchivo(@PathVariable String fileName, HttpServletRequest request) {
         String safeName = fileStorageService.sanitizarNombreArchivo(fileName);
@@ -114,6 +123,11 @@ public class FileUploadController {
         return builder.body(bytes);
     }
 
+    /**
+     * Endpoint REST: Verifica si es nombre comprobante.
+     * @param safeName parámetro de entrada (safe name).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean esNombreComprobante(String safeName) {
         if (safeName == null) {
             return false;
@@ -122,6 +136,11 @@ public class FileUploadController {
         return lower.startsWith("pago_") || lower.matches("^[a-f0-9]{8}_pago_.+");
     }
 
+    /**
+     * Endpoint REST: Verifica si es tipo inline seguro.
+     * @param mediaType parámetro de entrada (media type).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     private boolean esTipoInlineSeguro(MediaType mediaType) {
         if (mediaType == null) {
             return false;
@@ -137,6 +156,11 @@ public class FileUploadController {
                 || mime.equals("text/plain");
     }
 
+    /**
+     * Endpoint REST: parse media type.
+     * @param raw parámetro de entrada (raw).
+     * @return resultado de tipo {@code MediaType} producido por la operación.
+     */
     private MediaType parseMediaType(String raw) {
         try {
             return MediaType.parseMediaType(raw);

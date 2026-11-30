@@ -10,6 +10,11 @@ import com.skillup.api.rest.model.PreguntaEvaluacion;
 import com.skillup.api.rest.repository.EvaluacionRepository;
 import com.skillup.api.rest.repository.PreguntaEvaluacionRepository;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Pregunta Evaluacion Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class PreguntaEvaluacionService {
 
@@ -20,25 +25,55 @@ public class PreguntaEvaluacionService {
 	private EvaluacionRepository evaluacionRepository;
 
 	
+	/**
+	 * Lista preguntas.
+	 * @return resultado de tipo {@code List<PreguntaEvaluacion>} producido por la operación.
+	 */
 	public List<PreguntaEvaluacion> listarPreguntas(){
 		return preguntaEvaluacionRepository.findAll();
 	}
 	
+	/**
+	 * Busca por id.
+	 * @param id parámetro de entrada (id).
+	 * @return resultado de tipo {@code PreguntaEvaluacion} producido por la operación.
+	 */
 	public PreguntaEvaluacion buscarPorId(int id){
 		return preguntaEvaluacionRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("No se encontro"));
 	}
 	
+	/**
+	 * Guarda pregunta evaluacion.
+	 * @param pregEvaluacion parámetro de entrada (preg evaluacion).
+	 * @return resultado de tipo {@code PreguntaEvaluacion} producido por la operación.
+	 */
 	public PreguntaEvaluacion guardarPreguntaEvaluacion(PreguntaEvaluacion pregEvaluacion) {
 		if(pregEvaluacion.getTipoPregunta()==null) {
+			/**
+			 * Illegal argument exception.
+			 * @return resultado de tipo {@code throw new} producido por la operación.
+			 */
 			throw new IllegalArgumentException("Tipo pregunta debe estar lleno");
 		}
 		if(pregEvaluacion.getTipoPregunta().length()>20) {
+			/**
+			 * Illegal state exception.
+			 * @return resultado de tipo {@code throw new} producido por la operación.
+			 */
 			throw new IllegalStateException("El Tipo Pregunta no puede tener mas de 20 carecteres");
 		}
 		if(pregEvaluacion.getEnunciado()==null) {
+			/**
+			 * Illegal state exception.
+			 * @return resultado de tipo {@code throw new} producido por la operación.
+			 */
 			throw new IllegalStateException("Enunciado debe estar lleno ");
 		}
 		if(pregEvaluacion.getPuntuacion()<=0) {
+			/**
+			 * Illegal state exception.
+			 * @return resultado de tipo {@code throw new} producido por la operación.
+			 */
 			throw new IllegalStateException("Puntuacion debe estar lleno ");
 		}
 		
@@ -53,6 +88,12 @@ public class PreguntaEvaluacionService {
 	}
 	
 	
+	/**
+	 * Actualiza pregunta evaluacion.
+	 * @param id parámetro de entrada (id).
+	 * @param pregEvaluacion parámetro de entrada (preg evaluacion).
+	 * @return resultado de tipo {@code PreguntaEvaluacion} producido por la operación.
+	 */
 	public PreguntaEvaluacion actualizarPreguntaEvaluacion(int id, PreguntaEvaluacion pregEvaluacion) {
 	   
 	    PreguntaEvaluacion preguntaExistente = preguntaEvaluacionRepository.findById(id)
@@ -60,15 +101,31 @@ public class PreguntaEvaluacionService {
 
 	    
 	    if (pregEvaluacion.getTipoPregunta() == null) {
+	        /**
+	         * Illegal argument exception.
+	         * @return resultado de tipo {@code throw new} producido por la operación.
+	         */
 	        throw new IllegalArgumentException("Tipo pregunta debe estar lleno");
 	    }
 	    if (pregEvaluacion.getTipoPregunta().length() > 20) {
+	        /**
+	         * Illegal state exception.
+	         * @return resultado de tipo {@code throw new} producido por la operación.
+	         */
 	        throw new IllegalStateException("El Tipo Pregunta no puede tener mas de 20 caracteres");
 	    }
 	    if (pregEvaluacion.getEnunciado() == null) {
+	        /**
+	         * Illegal state exception.
+	         * @return resultado de tipo {@code throw new} producido por la operación.
+	         */
 	        throw new IllegalStateException("Enunciado debe estar lleno");
 	    }
 	    if (pregEvaluacion.getPuntuacion() <= 0) {
+	        /**
+	         * Illegal state exception.
+	         * @return resultado de tipo {@code throw new} producido por la operación.
+	         */
 	        throw new IllegalStateException("Puntuación debe ser mayor a 0");
 	    }
 
@@ -86,11 +143,19 @@ public class PreguntaEvaluacionService {
 	}
 
 	
+    /**
+     * Elimina preg evaluacion.
+     * @param id parámetro de entrada (id).
+     */
     public void eliminarPregEvaluacion(int id) {
         PreguntaEvaluacion pregEvaluacion = preguntaEvaluacionRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Id no encontrado"));
         
         if(pregEvaluacion.getEstado()==0) 
         {
+        	/**
+        	 * Illegal state exception.
+        	 * @return resultado de tipo {@code throw new} producido por la operación.
+        	 */
         	throw new IllegalStateException("La evaluacion ya fue eliminada anteriormente.");
         }
 

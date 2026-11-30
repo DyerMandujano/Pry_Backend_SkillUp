@@ -20,18 +20,29 @@ import com.skillup.api.rest.model.DocenteC;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Docente CService.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class DocenteCServiceTest {
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para docente cservice. */
     @InjectMocks
     private DocenteCService docenteCService;
 
+    /**
+     * Caso de prueba: CP-DOCENTEC-01: Listar docentes mapea resultados de Object[] a entidad DocenteC.
+     */
     @Test
     @DisplayName("CP-DOCENTEC-01: Listar docentes mapea resultados de Object[] a entidad DocenteC")
     @SuppressWarnings("unchecked")
@@ -56,6 +67,9 @@ public class DocenteCServiceTest {
         verify(storedProcedureQuery).getResultList();
     }
 
+    /**
+     * Caso de prueba: CP-DOCENTEC-02: Listar docentes retorna lista vacía cuando no hay registros.
+     */
     @Test
     @DisplayName("CP-DOCENTEC-02: Listar docentes retorna lista vacía cuando no hay registros")
     @SuppressWarnings("unchecked")

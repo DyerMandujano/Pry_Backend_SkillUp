@@ -17,18 +17,33 @@ import com.skillup.api.rest.config.ErrorSanitizer;
 import com.skillup.api.rest.model.RespuestaEstudiante;
 import com.skillup.api.rest.service.RespuestaEstudianteService;
 
+/**
+ * Controlador REST que expone los endpoints HTTP del módulo Respuesta Estudiante Controller en SkillUp.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @RestController
 @RequestMapping("/api/respuestas")
 public class RespuestaEstudianteController {
 
+    /** Referencia configurada para respuesta service. */
     @Autowired
     private RespuestaEstudianteService respuestaService;
 
+    /**
+     * Endpoint REST: Lista respuestas.
+     * @return resultado de tipo {@code List<RespuestaEstudiante>} producido por la operación.
+     */
     @GetMapping
     public List<RespuestaEstudiante> listarRespuestas() {
         return respuestaService.listarRespuestas();
     }
 
+    /**
+     * Endpoint REST: Busca por id.
+     * @param id parámetro de entrada (id).
+     * @return resultado de tipo {@code ResponseEntity<RespuestaEstudiante>} producido por la operación.
+     */
     @GetMapping("/{id}")
     public ResponseEntity<RespuestaEstudiante> buscarPorId(@PathVariable int id) {
         try {
@@ -39,6 +54,11 @@ public class RespuestaEstudianteController {
         }
     }
 
+    /**
+     * Endpoint REST: Crea respuesta.
+     * @param respuesta parámetro de entrada (respuesta).
+     * @return resultado de tipo {@code ResponseEntity<RespuestaEstudiante>} producido por la operación.
+     */
     @PostMapping
     public ResponseEntity<RespuestaEstudiante> crearRespuesta(@RequestBody RespuestaEstudiante respuesta) {
         RespuestaEstudiante nueva = respuestaService.guardarRespuesta(respuesta);
@@ -57,6 +77,11 @@ public class RespuestaEstudianteController {
         }
     }
 
+    /**
+     * Endpoint REST: Elimina respuesta.
+     * @param id parámetro de entrada (id).
+     * @return resultado de tipo {@code ResponseEntity<String>} producido por la operación.
+     */
     @DeleteMapping("/{id}")
     public ResponseEntity<String> eliminarRespuesta(@PathVariable int id) {
         try {

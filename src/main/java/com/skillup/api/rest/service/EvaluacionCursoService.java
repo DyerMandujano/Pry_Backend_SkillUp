@@ -36,43 +36,69 @@ import com.skillup.api.rest.repository.RespuestaEstudianteRepository;
 import com.skillup.api.rest.repository.SeccionRepository;
 import com.skillup.api.rest.repository.UsuarioRepository;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Evaluacion Curso Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class EvaluacionCursoService {
 
+    /** Referencia configurada para evaluacion curso repository. */
     @Autowired
     private EvaluacionCursoRepository evaluacionCursoRepository;
 
+    /** Referencia configurada para pregunta evaluacion repository. */
     @Autowired
     private PreguntaEvaluacionRepository preguntaEvaluacionRepository;
 
+    /** Referencia configurada para opcion pregunta repository. */
     @Autowired
     private OpcionPreguntaRepository opcionPreguntaRepository;
 
+    /** Referencia configurada para respuesta estudiante repository. */
     @Autowired
     private RespuestaEstudianteRepository respuestaEstudianteRepository;
 
+    /** Referencia configurada para matricula repository. */
     @Autowired
     private MatriculaRepository matriculaRepository;
 
+    /** Referencia configurada para estudiante repository. */
     @Autowired
     private EstudianteRepository estudianteRepository;
 
+    /** Referencia configurada para persona repository. */
     @Autowired
     private PersonaRepository personaRepository;
 
+    /** Referencia configurada para usuario repository. */
     @Autowired
     private UsuarioRepository usuarioRepository;
 
+    /** Referencia configurada para seccion repository. */
     @Autowired
     private SeccionRepository seccionRepository;
 
+    /** Referencia configurada para curso repository. */
     @Autowired
     private CursoRepository cursoRepository;
 
+    /**
+     * Lista evaluacion.
+     * @param idSeccion parámetro de entrada (id seccion).
+     * @return resultado de tipo {@code List<EvaluacionCursoDTO>} producido por la operación.
+     */
     public List<EvaluacionCursoDTO> listarEvaluacion(int idSeccion) {
         return evaluacionCursoRepository.listarEvaluacionPorSeccion(idSeccion);
     }
 
+    /**
+     * Obtiene estado evaluacion.
+     * @param idSeccion parámetro de entrada (id seccion).
+     * @param idEstudiante parámetro de entrada (id estudiante).
+     * @return resultado de tipo {@code EvaluacionEstadoDTO} producido por la operación.
+     */
     public EvaluacionEstadoDTO obtenerEstadoEvaluacion(int idSeccion, int idEstudiante) {
         EvaluacionEstadoDTO estadoDTO = new EvaluacionEstadoDTO();
         estadoDTO.setIdSeccion(idSeccion);
@@ -148,6 +174,12 @@ public class EvaluacionCursoService {
         return estadoDTO;
     }
 
+    /**
+     * Evaluar yguardar respuestas.
+     * @param idSeccion parámetro de entrada (id seccion).
+     * @param dto parámetro de entrada (dto).
+     * @return resultado de tipo {@code EvaluacionResultadoDTO} producido por la operación.
+     */
     @Transactional
     public EvaluacionResultadoDTO evaluarYGuardarRespuestas(int idSeccion, EvaluacionSubmitDTO dto) {
         Seccion seccion = seccionRepository.findById(idSeccion)
@@ -300,6 +332,12 @@ public class EvaluacionCursoService {
         return resultado;
     }
 
+    /**
+     * Ha aprobado evaluacion.
+     * @param idEstudiante parámetro de entrada (id estudiante).
+     * @param idCurso parámetro de entrada (id curso).
+     * @return resultado de tipo {@code boolean} producido por la operación.
+     */
     public boolean haAprobadoEvaluacion(int idEstudiante, int idCurso) {
         List<PreguntaEvaluacion> preguntas = preguntaEvaluacionRepository.findByCurso(idCurso);
         if (preguntas.isEmpty()) {

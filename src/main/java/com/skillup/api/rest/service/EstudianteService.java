@@ -17,10 +17,12 @@ import jakarta.persistence.StoredProcedureQuery;
 @Service
 public class EstudianteService {
 
+    /** Referencia configurada para estudiante repository. */
     @Autowired
     private EstudianteRepository estudianteRepository;
     
 
+    /** Referencia configurada para entity manager. */
     @PersistenceContext
     private EntityManager entityManager;
     // -----------------------
@@ -31,11 +33,20 @@ public class EstudianteService {
         Estudiante estudiante = entityManager.find(Estudiante.class, idEstudiante);
         
         if (estudiante == null) {
+            /**
+             * Runtime exception.
+             * @param idEstudiante parámetro de entrada (id estudiante).
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Estudiante no encontrado con ID: " + idEstudiante);
         }
         return estudiante;
     }
     
+    /**
+     * Lista estudiantes.
+     * @return resultado de tipo {@code List<Estudiante>} producido por la operación.
+     */
     public List<Estudiante> listarEstudiantes() {
         
 

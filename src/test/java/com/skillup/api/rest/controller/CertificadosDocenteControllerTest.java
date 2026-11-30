@@ -20,22 +20,36 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Certificados Docente Controller.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class CertificadosDocenteControllerTest {
 
+    /** Dependencia o dato de prueba para mock mvc. */
     private MockMvc mockMvc;
 
+    /** Dependencia o dato de prueba para certificados docente service. */
     @Mock
     private CertificadosDocenteService certificadosDocenteService;
 
+    /** Dependencia o dato de prueba para controller. */
     @InjectMocks
     private CertificadosDocenteController controller;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Caso de prueba: REST-CERTDOC-01: GET /api/certificados/docente/{id} retorna certificaciones por docente.
+     */
     @Test
     @DisplayName("REST-CERTDOC-01: GET /api/certificados/docente/{id} retorna certificaciones por docente")
     void testListarCertificadosDocente() throws Exception {

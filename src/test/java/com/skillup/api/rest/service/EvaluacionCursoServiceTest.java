@@ -45,50 +45,76 @@ import com.skillup.api.rest.repository.RespuestaEstudianteRepository;
 import com.skillup.api.rest.repository.SeccionRepository;
 import com.skillup.api.rest.repository.UsuarioRepository;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Evaluacion Curso Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class EvaluacionCursoServiceTest {
 
+    /** Dependencia o dato de prueba para evaluacion curso repository. */
     @Mock
     private EvaluacionCursoRepository evaluacionCursoRepository;
 
+    /** Dependencia o dato de prueba para pregunta evaluacion repository. */
     @Mock
     private PreguntaEvaluacionRepository preguntaEvaluacionRepository;
 
+    /** Dependencia o dato de prueba para opcion pregunta repository. */
     @Mock
     private OpcionPreguntaRepository opcionPreguntaRepository;
 
+    /** Dependencia o dato de prueba para respuesta estudiante repository. */
     @Mock
     private RespuestaEstudianteRepository respuestaEstudianteRepository;
 
+    /** Dependencia o dato de prueba para matricula repository. */
     @Mock
     private MatriculaRepository matriculaRepository;
 
+    /** Dependencia o dato de prueba para estudiante repository. */
     @Mock
     private EstudianteRepository estudianteRepository;
 
+    /** Dependencia o dato de prueba para persona repository. */
     @Mock
     private PersonaRepository personaRepository;
 
+    /** Dependencia o dato de prueba para usuario repository. */
     @Mock
     private UsuarioRepository usuarioRepository;
 
+    /** Dependencia o dato de prueba para seccion repository. */
     @Mock
     private SeccionRepository seccionRepository;
 
+    /** Dependencia o dato de prueba para curso repository. */
     @Mock
     private CursoRepository cursoRepository;
 
+    /** Dependencia o dato de prueba para evaluacion curso service. */
     @InjectMocks
     private EvaluacionCursoService evaluacionCursoService;
 
+    /** Dependencia o dato de prueba para seccion prueba. */
     private Seccion seccionPrueba;
+    /** Dependencia o dato de prueba para estudiante prueba. */
     private Estudiante estudiantePrueba;
+    /** Dependencia o dato de prueba para persona prueba. */
     private Persona personaPrueba;
+    /** Dependencia o dato de prueba para matricula prueba. */
     private Matricula matriculaPrueba;
+    /** Dependencia o dato de prueba para pregunta1. */
     private PreguntaEvaluacion pregunta1;
+    /** Dependencia o dato de prueba para opcion correcta. */
     private OpcionPregunta opcionCorrecta;
+    /** Dependencia o dato de prueba para opcion incorrecta. */
     private OpcionPregunta opcionIncorrecta;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         seccionPrueba = new Seccion();
@@ -131,6 +157,9 @@ public class EvaluacionCursoServiceTest {
         opcionIncorrecta.setPregEvaluacion(pregunta1);
     }
 
+    /**
+     * Caso de prueba: CP-EVAL-01: Listar evaluación por sección retorna preguntas y opciones.
+     */
     @Test
     @DisplayName("CP-EVAL-01: Listar evaluación por sección retorna preguntas y opciones")
     void testListarEvaluacion() {
@@ -148,6 +177,9 @@ public class EvaluacionCursoServiceTest {
         verify(evaluacionCursoRepository).listarEvaluacionPorSeccion(10);
     }
 
+    /**
+     * Caso de prueba: CP-EVAL-02: Obtener estado de evaluación retorna intentos restantes.
+     */
     @Test
     @DisplayName("CP-EVAL-02: Obtener estado de evaluación retorna intentos restantes")
     void testObtenerEstadoEvaluacion_ConIntentosDisponibles() {
@@ -167,6 +199,9 @@ public class EvaluacionCursoServiceTest {
         assertFalse(estado.isYaAprobado());
     }
 
+    /**
+     * Caso de prueba: CP-EVAL-03: Evaluar respuestas correctas al 100% aprueba evaluación.
+     */
     @Test
     @DisplayName("CP-EVAL-03: Evaluar respuestas correctas al 100% aprueba evaluación")
     void testEvaluarRespuestas_Aprobado100Porciento() {
@@ -196,6 +231,9 @@ public class EvaluacionCursoServiceTest {
         assertFalse(resultado.isCuentaDeshabilitada());
     }
 
+    /**
+     * Caso de prueba: CP-EVAL-04: Estudiante no matriculado lanza excepción controlada.
+     */
     @Test
     @DisplayName("CP-EVAL-04: Estudiante no matriculado lanza excepción controlada")
     void testEvaluarRespuestas_NoMatriculado_LanzaExcepcion() {
@@ -212,6 +250,9 @@ public class EvaluacionCursoServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-EVAL-05: Falla 2 intentos agota límite y deshabilita la cuenta del estudiante.
+     */
     @Test
     @DisplayName("CP-EVAL-05: Falla 2 intentos agota límite y deshabilita la cuenta del estudiante")
     void testEvaluarRespuestas_AgotarIntentos_DeshabilitaCuenta() {
@@ -245,6 +286,9 @@ public class EvaluacionCursoServiceTest {
         assertEquals(0, estudiantePrueba.getEstado());
     }
 
+    /**
+     * Caso de prueba: CP-EVAL-06 [H05]: Al fallar primer intento, oculta idOpCorrecta mientras queden intentos.
+     */
     @Test
     @DisplayName("CP-EVAL-06 [H05]: Al fallar primer intento, oculta idOpCorrecta mientras queden intentos")
     void testEvaluarRespuestas_OcultaClaveCorrectaSiQuedanIntentos() {
@@ -275,6 +319,9 @@ public class EvaluacionCursoServiceTest {
         assertNull(resultado.getDetalles().get(0).getIdOpCorrecta());
     }
 
+    /**
+     * Caso de prueba: CP-EVAL-07 [H05]: Curso sin preguntas no permite aprobar evaluación ni certificar.
+     */
     @Test
     @DisplayName("CP-EVAL-07 [H05]: Curso sin preguntas no permite aprobar evaluación ni certificar")
     void testHaAprobadoEvaluacion_SinPreguntasRetornaFalse() {

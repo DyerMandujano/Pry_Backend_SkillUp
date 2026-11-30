@@ -36,9 +36,11 @@ public class AuthController {
     @Autowired
     private AuthService authService;
 
+    /** Referencia configurada para rsa crypto service. */
     @Autowired
     private RsaCryptoService rsaCryptoService;
 
+    /** Referencia configurada para password recovery service. */
     @Autowired(required = false)
     private PasswordRecoveryService passwordRecoveryService;
 
@@ -242,6 +244,11 @@ public class AuthController {
         }
     }
 
+    /**
+     * Endpoint REST: resolve client ip.
+     * @param request parámetro de entrada (request).
+     * @return resultado de tipo {@code String} producido por la operación.
+     */
     private String resolveClientIp(jakarta.servlet.http.HttpServletRequest request) {
         if (request == null) {
             return "unknown";

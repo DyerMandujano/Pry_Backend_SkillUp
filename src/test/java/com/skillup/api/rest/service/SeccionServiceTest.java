@@ -24,23 +24,36 @@ import com.skillup.api.rest.repository.SeccionRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Seccion Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class SeccionServiceTest {
 
+    /** Dependencia o dato de prueba para seccion repository. */
     @Mock
     private SeccionRepository seccionRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para seccion service. */
     @InjectMocks
     private SeccionService seccionService;
 
+    /** Dependencia o dato de prueba para seccion prueba. */
     private Seccion seccionPrueba;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         seccionPrueba = new Seccion();
@@ -51,6 +64,9 @@ public class SeccionServiceTest {
         seccionPrueba.setEstado(1);
     }
 
+    /**
+     * Caso de prueba: CP-SECCION-01: Listar secciones por curso ejecuta SP_ListarSeccionesporCurso.
+     */
     @Test
     @DisplayName("CP-SECCION-01: Listar secciones por curso ejecuta SP_ListarSeccionesporCurso")
     void testListarSeccionesPorCurso() {
@@ -66,6 +82,9 @@ public class SeccionServiceTest {
         verify(storedProcedureQuery).setParameter("idCurso", 1);
     }
 
+    /**
+     * Caso de prueba: CP-SECCION-02: Obtener sección por ID existente retorna la entidad.
+     */
     @Test
     @DisplayName("CP-SECCION-02: Obtener sección por ID existente retorna la entidad")
     void testObtenerSeccionPorId_Existente() {
@@ -79,6 +98,9 @@ public class SeccionServiceTest {
         verify(seccionRepository).findById(10);
     }
 
+    /**
+     * Caso de prueba: CP-SECCION-03: Obtener sección por ID inexistente retorna null.
+     */
     @Test
     @DisplayName("CP-SECCION-03: Obtener sección por ID inexistente retorna null")
     void testObtenerSeccionPorId_NoExistente() {
@@ -90,6 +112,9 @@ public class SeccionServiceTest {
         verify(seccionRepository).findById(999);
     }
 
+    /**
+     * Caso de prueba: CP-SECCION-04: Insertar sección delega al SP_InsertSeccion.
+     */
     @Test
     @DisplayName("CP-SECCION-04: Insertar sección delega al SP_InsertSeccion")
     void testInsertarSeccion() {
@@ -104,6 +129,9 @@ public class SeccionServiceTest {
         verify(storedProcedureQuery).execute();
     }
 
+    /**
+     * Caso de prueba: CP-SECCION-05: Actualizar sección delega al SP_UpdateSeccionPorID.
+     */
     @Test
     @DisplayName("CP-SECCION-05: Actualizar sección delega al SP_UpdateSeccionPorID")
     void testActualizarSeccion() {
@@ -117,6 +145,9 @@ public class SeccionServiceTest {
         verify(storedProcedureQuery).execute();
     }
 
+    /**
+     * Caso de prueba: CP-SECCION-06: Eliminar sección ejecuta SP_DeleteSeccionPorID con ID de sección.
+     */
     @Test
     @DisplayName("CP-SECCION-06: Eliminar sección ejecuta SP_DeleteSeccionPorID con ID de sección")
     void testEliminarSeccion() {

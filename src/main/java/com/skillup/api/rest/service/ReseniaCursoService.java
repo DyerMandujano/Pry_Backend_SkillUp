@@ -18,18 +18,27 @@ import com.skillup.api.rest.repository.MatriculaRepository;
 import com.skillup.api.rest.repository.PersonaRepository;
 import com.skillup.api.rest.repository.ReseniaCursoRepository;
 
+/**
+ * Servicio de lógica de negocio encargado de gestionar las operaciones de Resenia Curso Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @Service
 public class ReseniaCursoService {
 
+    /** Referencia configurada para resenia curso repository. */
     @Autowired
     private ReseniaCursoRepository reseniaCursoRepository;
 
+    /** Referencia configurada para matricula repository. */
     @Autowired
     private MatriculaRepository matriculaRepository;
 
+    /** Referencia configurada para estudiante repository. */
     @Autowired
     private EstudianteRepository estudianteRepository;
 
+    /** Referencia configurada para persona repository. */
     @Autowired
     private PersonaRepository personaRepository;
 
@@ -38,6 +47,10 @@ public class ReseniaCursoService {
      */
     public List<ReseniaCursoDTO> listarReseniasPorCurso(Integer idCurso) {
         if (idCurso == null || idCurso <= 0) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El identificador del curso no es válido");
         }
 
@@ -53,25 +66,32 @@ public class ReseniaCursoService {
             dto.setComentario(r.getComentario());
             dto.setFechaResenia(r.getFechaResenia());
             dto.setEstado(r.getEstado());
-
-            // Obtener nombre del estudiante
-            String nombreEstudiante = "Estudiante #" + r.getIdEstudiante();
-            try {
-                Estudiante est = estudianteRepository.findById(r.getIdEstudiante()).orElse(null);
-                if (est != null) {
-                    Persona p = personaRepository.findById(est.getIdPersona()).orElse(null);
-                    if (p != null) {
-                        nombreEstudiante = p.getNombres() + " " + p.getApellidos();
-                    }
-                }
-            } catch (Exception ignored) {
-            }
-            dto.setNombreEstudiante(nombreEstudiante);
-
+            dto.setNombreEstudiante(resolverNombreEstudiante(r.getIdEstudiante()));
             resultado.add(dto);
         }
 
         return resultado;
+    }
+
+    /**
+     * Resuelve el nombre completo del estudiante autor de la reseña, usando un texto de respaldo
+     * si el perfil asociado no estuviera disponible.
+     *
+     * @param idEstudiante identificador del estudiante.
+     * @return nombre completo del estudiante o etiqueta genérica con su ID.
+     */
+    private String resolverNombreEstudiante(int idEstudiante) {
+        String fallback = "Estudiante #" + idEstudiante;
+        try {
+            Estudiante est = estudianteRepository.findById(idEstudiante).orElse(null);
+            if (est == null) {
+                return fallback;
+            }
+            Persona p = personaRepository.findById(est.getIdPersona()).orElse(null);
+            return p != null ? (p.getNombres() + " " + p.getApellidos()) : fallback;
+        } catch (Exception ignored) {
+            return fallback;
+        }
     }
 
     /**
@@ -83,27 +103,51 @@ public class ReseniaCursoService {
     @Transactional
     public ReseniaCursoDTO registrarResenia(Integer idCurso, RegistrarReseniaRequestDTO request) {
         if (idCurso == null || idCurso <= 0) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El identificador del curso no es válido.");
         }
         if (request == null) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Los datos de la reseña son obligatorios.");
         }
         if (request.getIdEstudiante() == null || request.getIdEstudiante() <= 0) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El identificador del estudiante es obligatorio.");
         }
 
         // Escenario 2: Validación obligatoria de puntuación de 1 a 5 estrellas
         if (request.getCalificacion() == null || request.getCalificacion() < 1 || request.getCalificacion() > 5) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("La calificación es obligatoria y debe ser entre 1 y 5 estrellas.");
         }
 
         if (request.getComentario() == null || request.getComentario().trim().isEmpty()) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("El comentario de la reseña es obligatorio.");
         }
 
         // Escenario 3: Restricción de matrícula activa
         boolean matriculado = matriculaRepository.existsByIdEstudianteAndIdCurso(request.getIdEstudiante(), idCurso);
         if (!matriculado) {
+            /**
+             * Runtime exception.
+             * @return resultado de tipo {@code throw new} producido por la operación.
+             */
             throw new RuntimeException("Solo los estudiantes matriculados en este curso pueden registrar una reseña.");
         }
 

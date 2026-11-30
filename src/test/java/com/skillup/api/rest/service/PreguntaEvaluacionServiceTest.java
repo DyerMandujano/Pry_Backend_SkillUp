@@ -24,21 +24,34 @@ import com.skillup.api.rest.model.PreguntaEvaluacion;
 import com.skillup.api.rest.repository.EvaluacionRepository;
 import com.skillup.api.rest.repository.PreguntaEvaluacionRepository;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Pregunta Evaluacion Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class PreguntaEvaluacionServiceTest {
 
+    /** Dependencia o dato de prueba para pregunta evaluacion repository. */
     @Mock
     private PreguntaEvaluacionRepository preguntaEvaluacionRepository;
 
+    /** Dependencia o dato de prueba para evaluacion repository. */
     @Mock
     private EvaluacionRepository evaluacionRepository;
 
+    /** Dependencia o dato de prueba para pregunta evaluacion service. */
     @InjectMocks
     private PreguntaEvaluacionService preguntaEvaluacionService;
 
+    /** Dependencia o dato de prueba para pregunta. */
     private PreguntaEvaluacion pregunta;
+    /** Dependencia o dato de prueba para evaluacion. */
     private Evaluacion evaluacion;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         evaluacion = new Evaluacion();
@@ -54,6 +67,9 @@ public class PreguntaEvaluacionServiceTest {
         pregunta.setEstado(1);
     }
 
+    /**
+     * Caso de prueba: CP-PREGUNTA-01: Listar preguntas retorna lista completa.
+     */
     @Test
     @DisplayName("CP-PREGUNTA-01: Listar preguntas retorna lista completa")
     void testListarPreguntas() {
@@ -66,6 +82,9 @@ public class PreguntaEvaluacionServiceTest {
         assertEquals("¿Qué es polimorfismo?", resultado.get(0).getEnunciado());
     }
 
+    /**
+     * Caso de prueba: CP-PREGUNTA-02: Buscar por ID existente retorna la pregunta.
+     */
     @Test
     @DisplayName("CP-PREGUNTA-02: Buscar por ID existente retorna la pregunta")
     void testBuscarPorId_Existente() {
@@ -77,6 +96,9 @@ public class PreguntaEvaluacionServiceTest {
         assertEquals(10, resultado.getIdPregunta());
     }
 
+    /**
+     * Caso de prueba: CP-PREGUNTA-03 [Negativo]: Buscar por ID inexistente lanza IllegalArgumentException.
+     */
     @Test
     @DisplayName("CP-PREGUNTA-03 [Negativo]: Buscar por ID inexistente lanza IllegalArgumentException")
     void testBuscarPorId_NoExiste() {
@@ -87,6 +109,9 @@ public class PreguntaEvaluacionServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-PREGUNTA-04: Guardar pregunta exitosamente asigna estado 1.
+     */
     @Test
     @DisplayName("CP-PREGUNTA-04: Guardar pregunta exitosamente asigna estado 1")
     void testGuardarPregunta_Exitoso() {
@@ -100,6 +125,9 @@ public class PreguntaEvaluacionServiceTest {
         verify(preguntaEvaluacionRepository).save(pregunta);
     }
 
+    /**
+     * Caso de prueba: CP-PREGUNTA-05 [Negativo]: Guardar pregunta sin tipoPregunta arroja IllegalArgumentException.
+     */
     @Test
     @DisplayName("CP-PREGUNTA-05 [Negativo]: Guardar pregunta sin tipoPregunta arroja IllegalArgumentException")
     void testGuardarPregunta_SinTipo() {
@@ -111,6 +139,9 @@ public class PreguntaEvaluacionServiceTest {
         assertEquals("Tipo pregunta debe estar lleno", ex.getMessage());
     }
 
+    /**
+     * Caso de prueba: CP-PREGUNTA-06 [Negativo]: Guardar pregunta con puntuación menor o igual a 0 arroja IllegalStateException.
+     */
     @Test
     @DisplayName("CP-PREGUNTA-06 [Negativo]: Guardar pregunta con puntuación menor o igual a 0 arroja IllegalStateException")
     void testGuardarPregunta_PuntuacionInvalida() {
@@ -121,6 +152,9 @@ public class PreguntaEvaluacionServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: CP-PREGUNTA-07: Actualizar pregunta existente modifica datos.
+     */
     @Test
     @DisplayName("CP-PREGUNTA-07: Actualizar pregunta existente modifica datos")
     void testActualizarPregunta_Exitoso() {
@@ -140,6 +174,9 @@ public class PreguntaEvaluacionServiceTest {
         verify(preguntaEvaluacionRepository).save(any(PreguntaEvaluacion.class));
     }
 
+    /**
+     * Caso de prueba: CP-PREGUNTA-08: Eliminar pregunta aplica baja lógica (estado = 0).
+     */
     @Test
     @DisplayName("CP-PREGUNTA-08: Eliminar pregunta aplica baja lógica (estado = 0)")
     void testEliminarPregunta_Exitoso() {
@@ -151,6 +188,9 @@ public class PreguntaEvaluacionServiceTest {
         verify(preguntaEvaluacionRepository).save(pregunta);
     }
 
+    /**
+     * Caso de prueba: CP-PREGUNTA-09 [Negativo]: Eliminar pregunta ya eliminada (estado=0) arroja IllegalStateException.
+     */
     @Test
     @DisplayName("CP-PREGUNTA-09 [Negativo]: Eliminar pregunta ya eliminada (estado=0) arroja IllegalStateException")
     void testEliminarPregunta_YaEliminada() {

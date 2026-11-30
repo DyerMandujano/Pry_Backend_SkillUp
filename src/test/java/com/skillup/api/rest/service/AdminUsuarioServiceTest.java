@@ -27,21 +27,34 @@ import com.skillup.api.rest.repository.UsuarioRepository;
 
 import jakarta.persistence.EntityManager;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Admin Usuario Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class AdminUsuarioServiceTest {
 
+    /** Dependencia o dato de prueba para usuario repository. */
     @Mock
     private UsuarioRepository usuarioRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para admin usuario service. */
     @InjectMocks
     private AdminUsuarioService adminUsuarioService;
 
+    /** Dependencia o dato de prueba para usuario prueba. */
     private Usuario usuarioPrueba;
+    /** Dependencia o dato de prueba para persona prueba. */
     private Persona personaPrueba;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         personaPrueba = new Persona();
@@ -58,6 +71,9 @@ public class AdminUsuarioServiceTest {
         usuarioPrueba.setRol("estudiante");
     }
 
+    /**
+     * Caso de prueba: HU18 Escenario 1: Desactivar cuenta aplica baja lógica (estado = 0).
+     */
     @Test
     @DisplayName("HU18 Escenario 1: Desactivar cuenta aplica baja lógica (estado = 0)")
     void testDesactivarCuentaBajaLogica() {
@@ -72,6 +88,9 @@ public class AdminUsuarioServiceTest {
         verify(entityManager).merge(personaPrueba);
     }
 
+    /**
+     * Caso de prueba: HU18 Escenario 2: Reactivar cuenta restablece permisos (estado = 1).
+     */
     @Test
     @DisplayName("HU18 Escenario 2: Reactivar cuenta restablece permisos (estado = 1)")
     void testReactivarCuenta() {
@@ -88,6 +107,9 @@ public class AdminUsuarioServiceTest {
         verify(entityManager).merge(personaPrueba);
     }
 
+    /**
+     * Caso de prueba: HU18: Usuario inexistente arroja excepción descriptiva.
+     */
     @Test
     @DisplayName("HU18: Usuario inexistente arroja excepción descriptiva")
     void testUsuarioInexistente() {
@@ -98,6 +120,9 @@ public class AdminUsuarioServiceTest {
         });
     }
 
+    /**
+     * Caso de prueba: Seguridad: Cuenta de administrador principal no puede ser desactivada.
+     */
     @Test
     @DisplayName("Seguridad: Cuenta de administrador principal no puede ser desactivada")
     void testAdminNoPuedeSerDesactivado() {
@@ -111,6 +136,9 @@ public class AdminUsuarioServiceTest {
         org.junit.jupiter.api.Assertions.assertTrue(ex.getMessage().contains("no puede ser desactivada"));
     }
 
+    /**
+     * Caso de prueba: HU18-H20: Error al actualizar rol específico propaga excepción para rollback transaccional.
+     */
     @Test
     @DisplayName("HU18-H20: Error al actualizar rol específico propaga excepción para rollback transaccional")
     void testErrorEnEntidadRolPropagaExcepcion() {

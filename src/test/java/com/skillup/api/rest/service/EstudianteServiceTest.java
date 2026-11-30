@@ -23,23 +23,36 @@ import com.skillup.api.rest.repository.EstudianteRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.StoredProcedureQuery;
 
+/**
+ * Suite de pruebas unitarias para validar el comportamiento de Estudiante Service.
+ *
+ * <p>Forma parte de la arquitectura modular del backend de SkillUp (Spring Boot / Azure SQL).</p>
+ */
 @ExtendWith(MockitoExtension.class)
 public class EstudianteServiceTest {
 
+    /** Dependencia o dato de prueba para estudiante repository. */
     @Mock
     private EstudianteRepository estudianteRepository;
 
+    /** Dependencia o dato de prueba para entity manager. */
     @Mock
     private EntityManager entityManager;
 
+    /** Dependencia o dato de prueba para stored procedure query. */
     @Mock
     private StoredProcedureQuery storedProcedureQuery;
 
+    /** Dependencia o dato de prueba para estudiante service. */
     @InjectMocks
     private EstudianteService estudianteService;
 
+    /** Dependencia o dato de prueba para estudiante prueba. */
     private Estudiante estudiantePrueba;
 
+    /**
+     * Prueba unitaria: Asigna up.
+     */
     @BeforeEach
     void setUp() {
         estudiantePrueba = new Estudiante();
@@ -49,6 +62,9 @@ public class EstudianteServiceTest {
         estudiantePrueba.setEstado(1);
     }
 
+    /**
+     * Caso de prueba: CP-ESTUDIANTE-01: Obtener estudiante por ID existente retorna la entidad correspondiente.
+     */
     @Test
     @DisplayName("CP-ESTUDIANTE-01: Obtener estudiante por ID existente retorna la entidad correspondiente")
     void testObtenerEstudiante_Existente() {
@@ -62,6 +78,9 @@ public class EstudianteServiceTest {
         verify(entityManager).find(Estudiante.class, 1);
     }
 
+    /**
+     * Caso de prueba: CP-ESTUDIANTE-02 [Negativo]: Obtener estudiante inexistente arroja RuntimeException controlada.
+     */
     @Test
     @DisplayName("CP-ESTUDIANTE-02 [Negativo]: Obtener estudiante inexistente arroja RuntimeException controlada")
     void testObtenerEstudiante_NoEncontrado() {
@@ -75,6 +94,9 @@ public class EstudianteServiceTest {
         verify(entityManager).find(Estudiante.class, 99);
     }
 
+    /**
+     * Caso de prueba: CP-ESTUDIANTE-03: Listar estudiantes ejecuta SP dbo.SP_ListarEstudiante y retorna lista.
+     */
     @Test
     @DisplayName("CP-ESTUDIANTE-03: Listar estudiantes ejecuta SP dbo.SP_ListarEstudiante y retorna lista")
     @SuppressWarnings("unchecked")
